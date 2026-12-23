@@ -1,0 +1,838 @@
+import React, { useState } from 'react';
+import {
+  Baby,
+  Check,
+  History,
+  Monitor,
+  Moon,
+  Palette,
+  Pill,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Send,
+  Sun,
+  Thermometer,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { APP_VERSION, CHANGELOG } from '../changelog';
+import { calcAgeLabel } from '../store/useHouseholdStore';
+import { THEME_ORDER, THEMES } from '../themes';
+import {
+  AppearanceMode,
+  FamilyMember,
+  HouseholdData,
+  HouseholdProfile,
+  MedLogEntry,
+  PartnerRole,
+  ThemeId,
+} from '../types';
+
+/* ---------------- FAMILY MEMBERS & KIDS FEVER/MED LOG DRAWER ---------------- */
+export const KidsDrawer: React.FC<{
+  data: HouseholdData;
+  onClose: () => void;
+  onAddMember: (m: Omit<FamilyMember, 'id' | 'medLogs'>) => void;
+  onUpdateMember: (id: string, patch: Partial<FamilyMember>) => void;
+  onDeleteMember: (id: string) => void;
+  onAddMedLog: (memberId: string, entry: Omit<MedLogEntry, 'id'>) => void;
+}> = ({
+  data,
+  onClose,
+  onAddMember,
+  onUpdateMember,
+  onDeleteMember,
+  onAddMedLog,
+}) => {
+  const [selectedId, setSelectedId] = useState(data.members[0]?.id || '');
+  const [showAddMember, setShowAddMember] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newRelation, setNewRelation] = useState<FamilyMember['relation']>('Daughter');
+  const [newDob, setNewDob] = useState('2024-12-10');
+
+  const [showMedForm, setShowMedForm] = useState(false);
+  const [tempC, setTempC] = useState('37.8°C');
+  const [medicine, setMedicine] = useState('Paracetamol syrup');
+  const [dosage, setDosage] = useState('5 ml');
+  const [notes, setNotes] = useState('');
+
+  const activeMember =
+    data.members.find((m) => m.id === selectedId) || data.members[0];
+
+  const handleAddMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    onAddMember({
+      name: newName.trim(),
+      relation: newRelation,
+      dob: newDob,
+      allergies: 'None known',
+      clinicName: 'Family Clinic',
+      nextCheckup: 'Routine checkup',
+    });
+    setNewName('');
+    setShowAddMember(false);
+  };
+
+  const handleAddMed = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeMember || !medicine.trim()) return;
+    const nowLabel = new Date().toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    onAddMedLog(activeMember.id, {
+      dateTime: `Today · ${nowLabel}`,
+      tempC: tempC.trim() || undefined,
+      medicine: medicine.trim(),
+      dosage: dosage.trim() || '1 dose',
+      notes: notes.trim() || undefined,
+    });
+    setNotes('');
+    setShowMedForm(false);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md max-h-[86vh] overflow-y-auto no-scrollbar rounded-[30px] p-5 space-y-4"
+        style={{
+          backgroundColor: 'var(--surface)',
+          border: '1px solid var(--border)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div
+              className="w-10 h-10 rounded-2xl flex items-center justify-center"
+              style={{
+                backgroundColor: 'var(--primary-soft)',
+                color: 'var(--primary)',
+              }}
+            >
+              <Baby className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-lg font-extrabold">Family & Kids</h3>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                {data.members.length} member{data.members.length === 1 ? '' : 's'} tracked
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setShowAddMember((s) => !s)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold"
+              style={{
+                backgroundColor: 'var(--primary-soft)',
+                color: 'var(--primary)',
+              }}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              Add
+            </button>
+            <button
+              onClick={onClose}
+              className="p-2 rounded-full"
+              style={{ backgroundColor: 'var(--surface-soft)' }}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Member Selector Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          {data.members.map((m) => {
+            const active = activeMember?.id === m.id;
+            return (
+              <button
+                key={m.id}
+                onClick={() => setSelectedId(m.id)}
+                className="px-3.5 py-2 rounded-full text-xs font-bold shrink-0 transition"
+                style={{
+                  backgroundColor: active ? 'var(--primary)' : 'var(--surface-soft)',
+                  color: active ? 'var(--primary-text)' : 'var(--text)',
+                }}
+              >
+                {m.name} · {calcAgeLabel(m.dob)}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Add Family Member Form */}
+        {showAddMember && (
+          <form
+            onSubmit={handleAddMember}
+            className="p-3.5 rounded-2xl space-y-2.5"
+            style={{ backgroundColor: 'var(--surface-soft)' }}
+          >
+            <p className="text-xs font-extrabold" style={{ color: 'var(--primary)' }}>
+              Add Family Member
+            </p>
+            <input
+              required
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Name (e.g. Aisyah / Baby #2 / Bibik)"
+              className="w-full px-3 py-2 rounded-xl text-xs font-semibold outline-none"
+              style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={newRelation}
+                onChange={(e) =>
+                  setNewRelation(e.target.value as FamilyMember['relation'])
+                }
+                className="px-3 py-2 rounded-xl text-xs font-semibold outline-none"
+                style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+              >
+                <option value="Daughter">Daughter</option>
+                <option value="Son">Son</option>
+                <option value="Parent">Parent</option>
+                <option value="Helper">Helper</option>
+                <option value="Pet">Pet</option>
+                <option value="Other">Other</option>
+              </select>
+              <input
+                type="date"
+                value={newDob}
+                onChange={(e) => setNewDob(e.target.value)}
+                className="px-3 py-2 rounded-xl text-xs font-semibold outline-none"
+                style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2 rounded-full text-xs font-extrabold"
+              style={{
+                backgroundColor: 'var(--primary)',
+                color: 'var(--primary-text)',
+              }}
+            >
+              Add Member
+            </button>
+          </form>
+        )}
+
+        {/* Active Member Profile */}
+        {activeMember && (
+          <>
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="p-3 rounded-2xl" style={{ backgroundColor: 'var(--surface-soft)' }}>
+                <p className="font-bold opacity-70">Name ({activeMember.relation})</p>
+                <input
+                  value={activeMember.name}
+                  onChange={(e) =>
+                    onUpdateMember(activeMember.id, { name: e.target.value })
+                  }
+                  className="w-full mt-1 font-extrabold bg-transparent outline-none"
+                />
+              </div>
+              <div className="p-3 rounded-2xl" style={{ backgroundColor: 'var(--surface-soft)' }}>
+                <p className="font-bold opacity-70">Date of Birth</p>
+                <input
+                  type="date"
+                  value={activeMember.dob}
+                  onChange={(e) =>
+                    onUpdateMember(activeMember.id, { dob: e.target.value })
+                  }
+                  className="w-full mt-1 font-extrabold bg-transparent outline-none"
+                />
+              </div>
+              <div className="p-3 rounded-2xl" style={{ backgroundColor: 'var(--surface-soft)' }}>
+                <p className="font-bold opacity-70">Allergies</p>
+                <input
+                  value={activeMember.allergies}
+                  onChange={(e) =>
+                    onUpdateMember(activeMember.id, { allergies: e.target.value })
+                  }
+                  className="w-full mt-1 font-extrabold bg-transparent outline-none"
+                />
+              </div>
+              <div className="p-3 rounded-2xl" style={{ backgroundColor: 'var(--surface-soft)' }}>
+                <p className="font-bold opacity-70">Clinic</p>
+                <input
+                  value={activeMember.clinicName}
+                  onChange={(e) =>
+                    onUpdateMember(activeMember.id, { clinicName: e.target.value })
+                  }
+                  className="w-full mt-1 font-extrabold bg-transparent outline-none"
+                />
+              </div>
+            </div>
+
+            {data.members.length > 1 && (
+              <button
+                onClick={() => {
+                  onDeleteMember(activeMember.id);
+                  setSelectedId(data.members[0]?.id || '');
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-bold opacity-70 hover:opacity-100"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                <Trash2 className="w-3 h-3" />
+                Remove {activeMember.name}
+              </button>
+            )}
+
+            {/* Fever & Medicine Log */}
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Thermometer className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+                  <h4 className="text-sm font-extrabold">Fever & Medicine Log</h4>
+                </div>
+                <button
+                  onClick={() => setShowMedForm((s) => !s)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold"
+                  style={{
+                    backgroundColor: 'var(--primary)',
+                    color: 'var(--primary-text)',
+                  }}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Log dose
+                </button>
+              </div>
+
+              {showMedForm && (
+                <form
+                  onSubmit={handleAddMed}
+                  className="p-3.5 rounded-2xl space-y-2.5"
+                  style={{ backgroundColor: 'var(--surface-soft)' }}
+                >
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      value={tempC}
+                      onChange={(e) => setTempC(e.target.value)}
+                      placeholder="Temp (e.g. 38.2°C)"
+                      className="px-3 py-2 rounded-xl text-xs font-semibold outline-none"
+                      style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                    />
+                    <input
+                      value={dosage}
+                      onChange={(e) => setDosage(e.target.value)}
+                      placeholder="Dosage (e.g. 5 ml)"
+                      className="px-3 py-2 rounded-xl text-xs font-semibold outline-none"
+                      style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                    />
+                  </div>
+                  <input
+                    required
+                    value={medicine}
+                    onChange={(e) => setMedicine(e.target.value)}
+                    placeholder="Medicine name"
+                    className="w-full px-3 py-2 rounded-xl text-xs font-semibold outline-none"
+                    style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                  />
+                  <input
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Notes (optional)"
+                    className="w-full px-3 py-2 rounded-xl text-xs outline-none"
+                    style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-2 rounded-full text-xs font-extrabold"
+                    style={{
+                      backgroundColor: 'var(--primary)',
+                      color: 'var(--primary-text)',
+                    }}
+                  >
+                    Save Entry
+                  </button>
+                </form>
+              )}
+
+              <div className="space-y-2">
+                {activeMember.medLogs.length === 0 ? (
+                  <p className="text-xs py-2" style={{ color: 'var(--text-muted)' }}>
+                    No medicine logs recorded yet.
+                  </p>
+                ) : (
+                  activeMember.medLogs.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="p-3.5 rounded-2xl flex items-start gap-3"
+                      style={{ backgroundColor: 'var(--surface-soft)' }}
+                    >
+                      <div
+                        className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: 'var(--primary-soft)',
+                          color: 'var(--primary)',
+                        }}
+                      >
+                        <Pill className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-extrabold">{entry.medicine}</p>
+                          {entry.tempC && (
+                            <span
+                              className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                              style={{
+                                backgroundColor: 'var(--primary-soft)',
+                                color: 'var(--primary)',
+                              }}
+                            >
+                              {entry.tempC}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                          {entry.dateTime} · {entry.dosage}
+                        </p>
+                        {entry.notes && (
+                          <p className="text-[11px] mt-1">{entry.notes}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ---------------- PARTNER CHAT DRAWER ---------------- */
+export const ChatDrawer: React.FC<{
+  data: HouseholdData;
+  onClose: () => void;
+  onSend: (from: PartnerRole, text: string) => void;
+}> = ({ data, onClose, onSend }) => {
+  const [text, setText] = useState('');
+  const { profile } = data;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    onSend(profile.activeUser, text.trim());
+    setText('');
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md h-[72vh] flex flex-col rounded-[30px] p-5"
+        style={{
+          backgroundColor: 'var(--surface)',
+          border: '1px solid var(--border)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="flex items-center justify-between pb-3 border-b"
+          style={{ borderColor: 'var(--border)' }}
+        >
+          <div>
+            <h3 className="text-lg font-extrabold">Couple Chat</h3>
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              Sending as{' '}
+              {profile.activeUser === 'wife'
+                ? profile.wifeName
+                : profile.husbandName}
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-full"
+            style={{ backgroundColor: 'var(--surface-soft)' }}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto no-scrollbar py-4 space-y-2.5 flex flex-col-reverse">
+          {data.messages.map((m) => {
+            const mine = m.from === profile.activeUser;
+            return (
+              <div
+                key={m.id}
+                className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}
+              >
+                <div
+                  className="max-w-[82%] px-4 py-2.5 rounded-2xl text-sm font-medium"
+                  style={{
+                    backgroundColor: mine
+                      ? 'var(--primary)'
+                      : 'var(--surface-soft)',
+                    color: mine ? 'var(--primary-text)' : 'var(--text)',
+                  }}
+                >
+                  {m.text}
+                </div>
+                <span
+                  className="text-[10px] mt-1 px-1"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  {m.from === 'wife' ? profile.wifeName : profile.husbandName} ·{' '}
+                  {m.timestamp}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="flex items-center gap-2 pt-3 border-t"
+          style={{ borderColor: 'var(--border)' }}
+        >
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Write a message..."
+            className="flex-1 px-4 py-2.5 rounded-full text-sm outline-none"
+            style={{
+              backgroundColor: 'var(--surface-soft)',
+              color: 'var(--text)',
+            }}
+          />
+          <button
+            type="submit"
+            className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition active:scale-95"
+            style={{
+              backgroundColor: 'var(--primary)',
+              color: 'var(--primary-text)',
+            }}
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+/* ---------------- SETTINGS, THEMES, APPEARANCE & OTA DRAWER ---------------- */
+export const SettingsDrawer: React.FC<{
+  data: HouseholdData;
+  resolvedDark: boolean;
+  onClose: () => void;
+  onSetTheme: (theme: ThemeId) => void;
+  onSetAppearance: (mode: AppearanceMode) => void;
+  onUpdateProfile: (patch: Partial<HouseholdProfile>) => void;
+  onReset: () => void;
+}> = ({
+  data,
+  resolvedDark,
+  onClose,
+  onSetTheme,
+  onSetAppearance,
+  onUpdateProfile,
+  onReset,
+}) => {
+  const { profile } = data;
+  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [showChangelog, setShowChangelog] = useState(false);
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateStatus(null);
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await reg.update();
+          if (reg.waiting) {
+            setUpdateStatus('New OTA update ready! Reloading...');
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            setTimeout(() => window.location.reload(), 800);
+            return;
+          }
+        }
+      }
+      setTimeout(() => {
+        setCheckingUpdate(false);
+        setUpdateStatus(`You're on the latest version (v${APP_VERSION}) ✓`);
+      }, 500);
+    } catch {
+      setCheckingUpdate(false);
+      setUpdateStatus(`Running v${APP_VERSION} (Local / Dev preview)`);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md max-h-[88vh] overflow-y-auto no-scrollbar rounded-[30px] p-5 space-y-5"
+        style={{
+          backgroundColor: 'var(--surface)',
+          border: '1px solid var(--border)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Palette className="w-5 h-5" style={{ color: 'var(--primary)' }} />
+            <h3 className="text-lg font-extrabold">Settings & Themes</h3>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-full"
+            style={{ backgroundColor: 'var(--surface-soft)' }}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Light / Dark / Auto Mode */}
+        <div className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            Appearance Mode
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'auto', label: 'Auto', Icon: Monitor },
+                { id: 'light', label: 'White / Light', Icon: Sun },
+                { id: 'dark', label: 'Dark', Icon: Moon },
+              ] as const
+            ).map(({ id, label, Icon }) => {
+              const active = data.appearance === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => onSetAppearance(id)}
+                  className="py-2.5 px-2 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95"
+                  style={{
+                    backgroundColor: active
+                      ? 'var(--primary)'
+                      : 'var(--surface-soft)',
+                    color: active ? 'var(--primary-text)' : 'var(--text)',
+                  }}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Theme Grid */}
+        <div className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            Theme Style (Per Phone)
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {THEME_ORDER.map((tid) => {
+              const t = THEMES[tid];
+              const palette = resolvedDark ? t.dark : t.light;
+              const selected = data.theme === tid;
+              return (
+                <button
+                  key={tid}
+                  onClick={() => onSetTheme(tid)}
+                  className="p-3 rounded-2xl text-left transition active:scale-95"
+                  style={{
+                    backgroundColor: palette.vars['--bg'],
+                    color: palette.vars['--text'],
+                    border: selected
+                      ? `2px solid ${palette.vars['--primary']}`
+                      : `1px solid ${palette.vars['--border']}`,
+                  }}
+                >
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-1">
+                      <span
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: palette.vars['--primary'] }}
+                      />
+                      <span
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: palette.vars['--accent'] }}
+                      />
+                    </div>
+                    {selected && (
+                      <Check
+                        className="w-3.5 h-3.5 stroke-[3]"
+                        style={{ color: palette.vars['--primary'] }}
+                      />
+                    )}
+                  </div>
+                  <p className="text-xs font-extrabold">{t.name}</p>
+                  <p className="text-[10px] opacity-75">{t.tagline}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Household Names */}
+        <div className="space-y-2.5">
+          <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            Household Profile
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                Wife&apos;s Name
+              </label>
+              <input
+                value={profile.wifeName}
+                onChange={(e) => onUpdateProfile({ wifeName: e.target.value })}
+                className="w-full mt-1 px-3 py-2 rounded-xl text-xs font-bold outline-none"
+                style={{ backgroundColor: 'var(--surface-soft)', color: 'var(--text)' }}
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                Husband&apos;s Name
+              </label>
+              <input
+                value={profile.husbandName}
+                onChange={(e) => onUpdateProfile({ husbandName: e.target.value })}
+                className="w-full mt-1 px-3 py-2 rounded-xl text-xs font-bold outline-none"
+                style={{ backgroundColor: 'var(--surface-soft)', color: 'var(--text)' }}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                Together Since
+              </label>
+              <input
+                type="date"
+                value={profile.togetherSince}
+                onChange={(e) => onUpdateProfile({ togetherSince: e.target.value })}
+                className="w-full mt-1 px-3 py-2 rounded-xl text-xs font-bold outline-none"
+                style={{ backgroundColor: 'var(--surface-soft)', color: 'var(--text)' }}
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                Previewing As
+              </label>
+              <div className="grid grid-cols-2 gap-1 mt-1">
+                {(['wife', 'husband'] as PartnerRole[]).map((role) => (
+                  <button
+                    key={role}
+                    onClick={() => onUpdateProfile({ activeUser: role })}
+                    className="py-2 rounded-xl text-[11px] font-bold capitalize"
+                    style={{
+                      backgroundColor:
+                        profile.activeUser === role
+                          ? 'var(--primary)'
+                          : 'var(--surface-soft)',
+                      color:
+                        profile.activeUser === role
+                          ? 'var(--primary-text)'
+                          : 'var(--text)',
+                    }}
+                  >
+                    {role === 'wife' ? profile.wifeName : profile.husbandName}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* OTA Updates & Changelogs */}
+        <div
+          className="p-4 rounded-3xl space-y-2.5"
+          style={{ backgroundColor: 'var(--surface-soft)' }}
+        >
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-extrabold">App Updates (OTA)</p>
+              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                {profile.appName} v{APP_VERSION}
+              </p>
+            </div>
+            <button
+              onClick={handleCheckUpdate}
+              disabled={checkingUpdate}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition active:scale-95"
+              style={{
+                backgroundColor: 'var(--primary)',
+                color: 'var(--primary-text)',
+              }}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+              {checkingUpdate ? 'Checking...' : 'Check updates'}
+            </button>
+          </div>
+
+          {updateStatus && (
+            <p className="text-xs font-semibold" style={{ color: 'var(--primary)' }}>
+              {updateStatus}
+            </p>
+          )}
+
+          <button
+            onClick={() => setShowChangelog((s) => !s)}
+            className="inline-flex items-center gap-1.5 text-xs font-bold"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <History className="w-3.5 h-3.5" />
+            {showChangelog ? 'Hide Changelog' : "What's New / Changelog"}
+          </button>
+
+          {showChangelog && (
+            <div className="space-y-3 pt-1">
+              {CHANGELOG.map((rel) => (
+                <div
+                  key={rel.version}
+                  className="p-3 rounded-2xl text-xs space-y-1"
+                  style={{ backgroundColor: 'var(--surface)' }}
+                >
+                  <div className="flex items-center justify-between font-extrabold">
+                    <span style={{ color: 'var(--primary)' }}>v{rel.version}</span>
+                    <span style={{ color: 'var(--text-muted)' }}>{rel.date}</span>
+                  </div>
+                  <ul className="list-disc pl-4 space-y-0.5 opacity-90">
+                    {rel.highlights.map((h, i) => (
+                      <li key={i}>{h}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Reset Demo Data */}
+        <button
+          onClick={() => {
+            onReset();
+            onClose();
+          }}
+          className="w-full py-2.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5"
+          style={{
+            backgroundColor: 'var(--surface-soft)',
+            color: 'var(--text-muted)',
+          }}
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          Reset Sample Data
+        </button>
+      </div>
+    </div>
+  );
+};

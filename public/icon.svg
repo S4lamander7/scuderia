@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f472b6"/>
+      <stop offset="55%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#fb923c"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="124" fill="url(#bg)"/>
+  <!-- Cozy stable roof -->
+  <path d="M92 232 L256 104 L420 232" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Cute little heart on roof peak -->
+  <path d="M256 164 C256 164 226 142 226 124 C226 113 235 106 244 106 C250 106 254 110 256 115 C258 110 262 106 268 106 C277 106 286 113 286 124 C286 142 256 164 256 164Z" fill="#fde047"/>
+  <!-- Kawaii pony head peeking inside -->
+  <!-- Ears -->
+  <path d="M180 238 L168 176 L218 214 Z" fill="#fff7ed" stroke="#5c3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M332 238 L344 176 L294 214 Z" fill="#fff7ed" stroke="#5c3d2e" stroke-width="10" stroke-linejoin="round"/>
+  <!-- Fluffy mane -->
+  <path d="M220 202 Q256 172 292 202 Q278 228 256 220 Q234 228 220 202Z" fill="#fb923c" stroke="#5c3d2e" stroke-width="8" stroke-linejoin="round"/>
+  <!-- Face -->
+  <rect x="166" y="210" width="180" height="176" rx="76" fill="#fff7ed" stroke="#5c3d2e" stroke-width="10"/>
+  <!-- Snout -->
+  <ellipse cx="256" cy="340" rx="68" ry="44" fill="#fed7aa"/>
+  <!-- Eyes -->
+  <circle cx="216" cy="276" r="12" fill="#5c3d2e"/>
+  <circle cx="212" cy="272" r="4" fill="#ffffff"/>
+  <circle cx="296" cy="276" r="12" fill="#5c3d2e"/>
+  <circle cx="292" cy="272" r="4" fill="#ffffff"/>
+  <!-- Rosy cheeks -->
+  <ellipse cx="192" cy="306" rx="16" ry="10" fill="#f9a8d4" opacity="0.8"/>
+  <ellipse cx="320" cy="306" rx="16" ry="10" fill="#f9a8d4" opacity="0.8"/>
+  <!-- Cute nostrils & smile -->
+  <circle cx="236" cy="330" r="6" fill="#5c3d2e"/>
+  <circle cx="276" cy="330" r="6" fill="#5c3d2e"/>
+  <path d="M238 354 Q256 368 274 354" fill="none" stroke="#5c3d2e" stroke-width="8" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,187 @@
+import React, { useEffect, useState } from 'react';
+import { BottomNav } from './components/BottomNav';
+import { ChatDrawer, KidsDrawer, SettingsDrawer } from './components/Drawers';
+import { ExpensesDrawer } from './components/ExpensesDrawer';
+import { CalendarScreen } from './screens/CalendarScreen';
+import { HomeScreen } from './screens/HomeScreen';
+import { MoreScreen } from './screens/MoreScreen';
+import { RestockScreen } from './screens/RestockScreen';
+import { TasksScreen } from './screens/TasksScreen';
+import { useHouseholdStore } from './store/useHouseholdStore';
+import { THEMES } from './themes';
+import { TabId } from './types';
+
+export default function App() {
+  const store = useHouseholdStore();
+  const { data } = store;
+
+  const [activeTab, setActiveTab] = useState<TabId>('home');
+  const [tasksMode, setTasksMode] = useState<'tasks' | 'bills'>('tasks');
+  const [showKids, setShowKids] = useState(false);
+  const [showChat, setShowChat] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showExpenses, setShowExpenses] = useState(false);
+
+  const [systemDark, setSystemDark] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  const resolvedDark =
+    data.appearance === 'dark' || (data.appearance === 'auto' && systemDark);
+
+  // Apply CSS custom properties & browser theme-color for active theme + mode
+  useEffect(() => {
+    const themeCfg = THEMES[data.theme];
+    const palette = resolvedDark ? themeCfg.dark : themeCfg.light;
+    const root = document.documentElement;
+    Object.entries(palette.vars).forEach(([key, val]) => {
+      root.style.setProperty(key, val);
+    });
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', palette.metaThemeColor);
+  }, [data.theme, resolvedDark]);
+
+  const uncheckedRestockCount = data.restock.filter((r) => !r.checked).length;
+
+  const handleOpenBills = () => {
+    setTasksMode('bills');
+    setActiveTab('tasks');
+  };
+
+  return (
+    <div
+      className="min-h-screen w-full flex justify-center"
+      style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+    >
+      <main className="w-full max-w-md min-h-screen relative">
+        {activeTab === 'home' && (
+          <HomeScreen
+            data={data}
+            resolvedDark={resolvedDark}
+            onNavigate={(tab) => {
+              if (tab === 'tasks') setTasksMode('tasks');
+              setActiveTab(tab);
+            }}
+            onOpenKids={() => setShowKids(true)}
+            onOpenChat={() => setShowChat(true)}
+            onOpenSettings={() => setShowSettings(true)}
+            onOpenExpenses={() => setShowExpenses(true)}
+            onSetTheme={store.setTheme}
+            onSetAppearance={store.setAppearance}
+            onSwitchUser={(role) => store.updateProfile({ activeUser: role })}
+            onSendQuickPing={() =>
+              store.sendMessage(
+                data.profile.activeUser,
+                'Heading home soon — need anything from the shop? 🛒'
+              )
+            }
+            onSetMood={store.setMood}
+          />
+        )}
+
+        {activeTab === 'tasks' && (
+          <TasksScreen
+            key={tasksMode}
+            data={data}
+            initialMode={tasksMode}
+            onAddTask={store.addTask}
+            onToggleTask={store.toggleTask}
+            onDeleteTask={store.deleteTask}
+            onAddBill={store.addBill}
+            onPayBill={store.payBill}
+            onUnpayBill={store.unpayBill}
+            onDeleteBill={store.deleteBill}
+          />
+        )}
+
+        {activeTab === 'calendar' && (
+          <CalendarScreen
+            data={data}
+            onAddEvent={store.addEvent}
+            onDeleteEvent={store.deleteEvent}
+            onToggleReminder={store.toggleEventReminder}
+          />
+        )}
+
+        {activeTab === 'restock' && (
+          <RestockScreen
+            data={data}
+            onAdd={store.addRestock}
+            onUpdate={store.updateRestock}
+            onDelete={store.deleteRestock}
+            onClearChecked={store.clearCheckedRestock}
+          />
+        )}
+
+        {activeTab === 'more' && (
+          <MoreScreen
+            data={data}
+            onOpenBills={handleOpenBills}
+            onOpenExpenses={() => setShowExpenses(true)}
+            onOpenKids={() => setShowKids(true)}
+            onOpenChat={() => setShowChat(true)}
+            onOpenSettings={() => setShowSettings(true)}
+          />
+        )}
+
+        <BottomNav
+          activeTab={activeTab}
+          onSelect={(tab) => {
+            if (tab === 'tasks') setTasksMode('tasks');
+            setActiveTab(tab);
+          }}
+          restockCount={uncheckedRestockCount}
+        />
+
+        {showKids && (
+          <KidsDrawer
+            data={data}
+            onClose={() => setShowKids(false)}
+            onAddMember={store.addMember}
+            onUpdateMember={store.updateMember}
+            onDeleteMember={store.deleteMember}
+            onAddMedLog={store.addMedLog}
+          />
+        )}
+
+        {showExpenses && (
+          <ExpensesDrawer
+            data={data}
+            onClose={() => setShowExpenses(false)}
+            onAddExpense={store.addExpense}
+            onDeleteExpense={store.deleteExpense}
+          />
+        )}
+
+        {showChat && (
+          <ChatDrawer
+            data={data}
+            onClose={() => setShowChat(false)}
+            onSend={store.sendMessage}
+          />
+        )}
+
+        {showSettings && (
+          <SettingsDrawer
+            data={data}
+            resolvedDark={resolvedDark}
+            onClose={() => setShowSettings(false)}
+            onSetTheme={store.setTheme}
+            onSetAppearance={store.setAppearance}
+            onUpdateProfile={store.updateProfile}
+            onReset={store.resetDemoData}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
