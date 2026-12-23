@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.2';
+export const APP_VERSION = '0.9.3';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,13 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.9.3',
+    date: '23 Dec 2026',
+    highlights: [
+      'Enabled skipAuthOnlyAuthorizationAfterSignIn for seamless 1-tap native Android Google Sign-In (exact same flow as Apex ∞!)',
+    ],
+  },
   {
     version: '0.9.2',
     date: '23 Dec 2026',

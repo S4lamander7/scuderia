@@ -300,6 +300,7 @@ export function useCloudSync(
           google: {
             webClientId: GOOGLE_WEB_CLIENT_ID,
             mode: 'online',
+            skipAuthOnlyAuthorizationAfterSignIn: true,
           },
         });
 
