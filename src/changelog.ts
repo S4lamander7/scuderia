@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.4.1';
+export const APP_VERSION = '0.5.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.5.0',
+    date: '23 Dec 2026',
+    highlights: [
+      'Brand new custom Scuderia shield-stable & kawaii pony app icon!',
+      'Native Android APK build pipeline via Capacitor + GitHub Actions Releases (with live OTA updates built in)',
+    ],
+  },
   {
     version: '0.4.1',
     date: '23 Dec 2026',

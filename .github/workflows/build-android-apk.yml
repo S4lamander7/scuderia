@@ -1,0 +1,87 @@
+name: Build Scuderia Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag (e.g. v0.5.0). Defaults to public/version.json.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Generate native Android project (Capacitor)
+        run: npx cap add android
+
+      - name: Generate Android App Icons & Splash Screen
+        run: |
+          mkdir -p resources
+          cp public/icon-1024.png resources/icon.png
+          cp public/icon-1024.png resources/splash.png
+          npx @capacitor/assets generate --android --iconBackgroundColor "#f472b6" --splashBackgroundColor "#fffaf7"
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Build Android APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare APK metadata
+        id: meta
+        run: |
+          VER=$(node -p "require('./public/version.json').version")
+          TAG="${{ github.event.inputs.release_tag }}"
+          if [ -z "$TAG" ]; then TAG="v${VER}"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "Scuderia-${TAG}.apk"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scuderia-${{ steps.meta.outputs.tag }}
+          path: Scuderia-${{ steps.meta.outputs.tag }}.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release with Direct APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Scuderia ${{ steps.meta.outputs.tag }}
+          files: Scuderia-${{ steps.meta.outputs.tag }}.apk
+          generate_release_notes: false
+          body: "Native Android APK for Scuderia ${{ steps.meta.outputs.tag }}. Connects directly to live OTA updates!"
