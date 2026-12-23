@@ -434,28 +434,41 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           )}
         </div>
 
-        {/* Partner Latest Message + Quick Ping Card */}
+        {/* Partner Latest Message + Quick Ping Card (Minimalist Tinted) */}
         <div
-          className="partner-gradient rounded-[28px] p-5 relative overflow-hidden"
-          style={{ color: 'var(--partner-text)', boxShadow: 'var(--shadow)' }}
+          className="partner-gradient rounded-[26px] p-5 relative overflow-hidden"
+          style={{
+            color: 'var(--partner-text)',
+            border: '1px solid var(--border)',
+            boxShadow: 'var(--shadow)',
+          }}
         >
-          <p className="text-xs font-bold uppercase tracking-wider opacity-80">
+          <p className="text-[11px] font-bold uppercase tracking-wider opacity-65">
             Latest from {latestMsg?.from === 'wife' ? profile.wifeName : profile.husbandName}
           </p>
-          <p className="text-base font-bold mt-1 pr-6 leading-snug">
-            &ldquo;{latestMsg?.text || 'Send a quick love note or reminder!'}&rdquo;
+          <p className="text-[15px] font-bold mt-1.5 pr-4 leading-snug">
+            &ldquo;{latestMsg?.text || 'Send a quick note or reminder!'}&rdquo;
           </p>
           <div className="flex items-center gap-2 mt-4 flex-wrap">
             <button
               onClick={onOpenChat}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold bg-neutral-900 text-white transition active:scale-95"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition active:scale-95"
+              style={{
+                backgroundColor: 'var(--primary)',
+                color: 'var(--primary-text)',
+              }}
             >
               <MessageCircle className="w-3.5 h-3.5" />
               Chat with {partnerName}
             </button>
             <button
               onClick={handleQuickPing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-white/25 backdrop-blur-sm transition active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition active:scale-95"
+              style={{
+                backgroundColor: 'var(--surface)',
+                color: 'var(--text)',
+                border: '1px solid var(--border)',
+              }}
             >
               <Send className="w-3.5 h-3.5" />
               {pingSent ? 'Ping sent! ✓' : 'Heading home?'}

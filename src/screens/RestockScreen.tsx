@@ -332,7 +332,7 @@ export const RestockScreen: React.FC<RestockScreenProps> = ({
             <input
               value={storeNote}
               onChange={(e) => setStoreNote(e.target.value)}
-              placeholder="Optional store or brand (e.g. Lotus's)"
+              placeholder="Optional store or brand (e.g. Supermarket)"
               className="w-full px-4 py-2.5 rounded-2xl text-sm outline-none"
               style={{
                 backgroundColor: 'var(--surface-soft)',

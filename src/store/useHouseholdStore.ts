@@ -17,7 +17,7 @@ import {
   ThemeId,
 } from '../types';
 
-const STORAGE_KEY = 'ournest_household_v2';
+const STORAGE_KEY = 'scuderia_household_v3';
 
 const todayStr = () => {
   const d = new Date();

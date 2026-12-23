@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.7.1';
+export const APP_VERSION = '0.8.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,15 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.8.0',
+    date: '23 Dec 2026',
+    highlights: [
+      'Full minimalist-cute theme revamp across Cozy Cat, Blush Bunny, Gojo ∞ & Scuderia F1 (White & Dark)',
+      '100% public-ready generic defaults — zero hardcoded personal names anywhere',
+      'Fresh Scuderia-v0.8.0.apk release built for easy sharing!',
+    ],
+  },
   {
     version: '0.7.1',
     date: '23 Dec 2026',
