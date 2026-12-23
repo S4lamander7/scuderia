@@ -21,10 +21,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Setup Java 21
@@ -50,7 +50,7 @@ jobs:
           mkdir -p resources
           cp public/icon-1024.png resources/icon.png
           cp public/icon-1024.png resources/splash.png
-          npx @capacitor/assets generate --android --iconBackgroundColor "#f472b6" --splashBackgroundColor "#fffaf7"
+          npx @capacitor/assets generate --android --iconBackgroundColor "#ffffff" --splashBackgroundColor "#ffffff"
 
       - name: Sync Capacitor Android
         run: npx cap sync android

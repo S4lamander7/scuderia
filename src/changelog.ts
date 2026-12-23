@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.5.1';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.5.1',
+    date: '23 Dec 2026',
+    highlights: [
+      'New minimalist Scuderia modern house & crimson prancing horse app logo!',
+      'Fixed Node 24 in GitHub Actions so native Android APK builds cleanly',
+    ],
+  },
   {
     version: '0.5.0',
     date: '23 Dec 2026',
