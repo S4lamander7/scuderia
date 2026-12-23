@@ -90,7 +90,7 @@ export const RestockScreen: React.FC<RestockScreenProps> = ({
   };
 
   return (
-    <div className="px-5 pt-6 pb-28 space-y-4">
+    <div className="px-5 pb-28 space-y-4 safe-top-screen">
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div>

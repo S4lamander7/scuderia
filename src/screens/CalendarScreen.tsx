@@ -182,7 +182,7 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
   };
 
   return (
-    <div className="px-5 pt-6 pb-28 space-y-5">
+    <div className="px-5 pb-28 space-y-5 safe-top-screen">
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>

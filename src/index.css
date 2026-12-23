@@ -27,6 +27,22 @@
   scrollbar-width: none;
 }
 
+.safe-top {
+  padding-top: max(env(safe-area-inset-top, 0px), var(--native-top-inset, 0px));
+}
+
+.safe-top-hero {
+  padding-top: calc(1.25rem + max(env(safe-area-inset-top, 0px), var(--native-top-inset, 0px)));
+}
+
+.safe-top-screen {
+  padding-top: calc(1.5rem + max(env(safe-area-inset-top, 0px), var(--native-top-inset, 0px)));
+}
+
+.safe-bottom-nav {
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
 .card-surface {
   background-color: var(--surface);
   border: 1px solid var(--border);

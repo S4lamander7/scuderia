@@ -22,7 +22,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   restockCount,
 }) => {
   return (
-    <div className="fixed bottom-4 left-0 right-0 z-40 flex justify-center px-4 pointer-events-none">
+    <div className="fixed left-0 right-0 z-40 flex justify-center px-4 pointer-events-none safe-bottom-nav">
       <nav
         className="pointer-events-auto w-full max-w-md rounded-[28px] px-2 py-2 flex items-center justify-between backdrop-blur-md"
         style={{

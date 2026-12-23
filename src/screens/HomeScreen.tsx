@@ -144,7 +144,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   return (
     <div className="pb-28">
       {/* Hero Header */}
-      <div className="hero-gradient px-5 pt-5 pb-6 rounded-b-[32px]">
+      <div className="hero-gradient px-5 pb-6 rounded-b-[32px] safe-top-hero">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             {profile.kidsEnabled && firstKid && (

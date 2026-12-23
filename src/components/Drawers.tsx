@@ -537,6 +537,7 @@ export const SettingsDrawer: React.FC<{
   onSetTheme: (theme: ThemeId) => void;
   onSetAppearance: (mode: AppearanceMode) => void;
   onUpdateProfile: (patch: Partial<HouseholdProfile>) => void;
+  onReplayTutorial: () => void;
   onReset: () => void;
 }> = ({
   data,
@@ -546,6 +547,7 @@ export const SettingsDrawer: React.FC<{
   onSetTheme,
   onSetAppearance,
   onUpdateProfile,
+  onReplayTutorial,
   onReset,
 }) => {
   const { profile } = data;
@@ -1024,21 +1026,36 @@ export const SettingsDrawer: React.FC<{
           )}
         </div>
 
-        {/* Reset Demo Data */}
-        <button
-          onClick={() => {
-            onReset();
-            onClose();
-          }}
-          className="w-full py-2.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5"
-          style={{
-            backgroundColor: 'var(--surface-soft)',
-            color: 'var(--text-muted)',
-          }}
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Reset Sample Data
-        </button>
+        {/* Replay Tutorial & Reset */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => {
+              onClose();
+              onReplayTutorial();
+            }}
+            className="py-2.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5"
+            style={{
+              backgroundColor: 'var(--primary-soft)',
+              color: 'var(--primary)',
+            }}
+          >
+            Replay Tutorial
+          </button>
+          <button
+            onClick={() => {
+              onReset();
+              onClose();
+            }}
+            className="py-2.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5"
+            style={{
+              backgroundColor: 'var(--surface-soft)',
+              color: 'var(--text-muted)',
+            }}
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reset Data
+          </button>
+        </div>
       </div>
     </div>
   );

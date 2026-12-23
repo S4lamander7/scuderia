@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.6.1';
+export const APP_VERSION = '0.7.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,15 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.7.0',
+    date: '23 Dec 2026',
+    highlights: [
+      'Fixed Android edge-to-edge status bar overlap on top headers & bottom nav safe area!',
+      'New 4-step First-Time Onboarding & Tutorial wizard (welcome tour, household setup, theme picker & Google sync)',
+      'Made default starter data 100% generic & public-ready (with Replay Tutorial button in Settings)',
+    ],
+  },
   {
     version: '0.6.1',
     date: '23 Dec 2026',

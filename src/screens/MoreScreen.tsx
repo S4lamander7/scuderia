@@ -168,7 +168,7 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({
   ];
 
   return (
-    <div className="px-5 pt-6 pb-28 space-y-4">
+    <div className="px-5 pb-28 space-y-4 safe-top-screen">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight">More</h1>
         <p className="text-xs font-medium mt-0.5" style={{ color: 'var(--text-muted)' }}>

@@ -296,7 +296,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
   );
 
   return (
-    <div className="px-5 pt-6 pb-28 space-y-5">
+    <div className="px-5 pb-28 space-y-5 safe-top-screen">
       {/* Header + Tasks/Bills Toggle */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-extrabold tracking-tight">

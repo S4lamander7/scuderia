@@ -5,6 +5,7 @@ import { BottomNav } from './components/BottomNav';
 import { ChatDrawer, KidsDrawer, SettingsDrawer } from './components/Drawers';
 import { ExpensesDrawer } from './components/ExpensesDrawer';
 import { MealPlannerDrawer } from './components/MealPlannerDrawer';
+import { OnboardingWizard } from './components/OnboardingWizard';
 import { RecipesDrawer } from './components/RecipesDrawer';
 import { useCloudSync } from './hooks/useCloudSync';
 import { CalendarScreen } from './screens/CalendarScreen';
@@ -40,6 +41,31 @@ export default function App() {
   const [showRecipes, setShowRecipes] = useState(false);
   const [initialRecipeId, setInitialRecipeId] = useState<string | null>(null);
   const [otaAvailableVersion, setOtaAvailableVersion] = useState<string | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState(() => {
+    try {
+      return localStorage.getItem('scuderia_onboarding_done') !== '1';
+    } catch {
+      return false;
+    }
+  });
+
+  // Detect native Capacitor Android edge-to-edge status bar inset
+  useEffect(() => {
+    const isNative = !!(window as any).Capacitor?.isNativePlatform?.();
+    document.documentElement.style.setProperty(
+      '--native-top-inset',
+      isNative ? '38px' : '0px'
+    );
+  }, []);
+
+  const finishOnboarding = () => {
+    try {
+      localStorage.setItem('scuderia_onboarding_done', '1');
+    } catch {
+      // ignore
+    }
+    setShowOnboarding(false);
+  };
 
   // Background OTA version check on launch
   useEffect(() => {
@@ -301,7 +327,23 @@ export default function App() {
             onSetTheme={store.setTheme}
             onSetAppearance={store.setAppearance}
             onUpdateProfile={store.updateProfile}
+            onReplayTutorial={() => setShowOnboarding(true)}
             onReset={store.resetDemoData}
+          />
+        )}
+
+        {showOnboarding && (
+          <OnboardingWizard
+            data={data}
+            resolvedDark={resolvedDark}
+            onUpdateProfile={store.updateProfile}
+            onUpdateFirstMember={(patch) => {
+              if (data.members[0]) store.updateMember(data.members[0].id, patch);
+            }}
+            onSetTheme={store.setTheme}
+            onSetAppearance={store.setAppearance}
+            onSignInWithGoogle={cloud.signInWithGoogle}
+            onFinish={finishOnboarding}
           />
         )}
       </main>
