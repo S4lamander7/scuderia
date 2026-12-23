@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { ChatDrawer, KidsDrawer, SettingsDrawer } from './components/Drawers';
 import { ExpensesDrawer } from './components/ExpensesDrawer';
+import { useCloudSync } from './hooks/useCloudSync';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MoreScreen } from './screens/MoreScreen';
@@ -9,11 +10,21 @@ import { RestockScreen } from './screens/RestockScreen';
 import { TasksScreen } from './screens/TasksScreen';
 import { useHouseholdStore } from './store/useHouseholdStore';
 import { THEMES } from './themes';
-import { TabId } from './types';
+import { HouseholdData, TabId } from './types';
 
 export default function App() {
   const store = useHouseholdStore();
   const { data } = store;
+
+  const handleRemoteData = useCallback(
+    (shared: Partial<HouseholdData>) => {
+      store.applyRemoteSharedData(shared);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  const cloud = useCloudSync(data, handleRemoteData);
 
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [tasksMode, setTasksMode] = useState<'tasks' | 'bills'>('tasks');
@@ -38,7 +49,6 @@ export default function App() {
   const resolvedDark =
     data.appearance === 'dark' || (data.appearance === 'auto' && systemDark);
 
-  // Apply CSS custom properties & browser theme-color for active theme + mode
   useEffect(() => {
     const themeCfg = THEMES[data.theme];
     const palette = resolvedDark ? themeCfg.dark : themeCfg.light;
@@ -106,7 +116,9 @@ export default function App() {
         {activeTab === 'calendar' && (
           <CalendarScreen
             data={data}
+            hasGoogleToken={cloud.hasGoogleToken}
             onAddEvent={store.addEvent}
+            onMergeGoogleEvents={store.mergeGoogleEvents}
             onDeleteEvent={store.deleteEvent}
             onToggleReminder={store.toggleEventReminder}
           />
@@ -174,6 +186,7 @@ export default function App() {
           <SettingsDrawer
             data={data}
             resolvedDark={resolvedDark}
+            cloud={cloud}
             onClose={() => setShowSettings(false)}
             onSetTheme={store.setTheme}
             onSetAppearance={store.setAppearance}

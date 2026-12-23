@@ -323,7 +323,12 @@ export function useHouseholdStore() {
       tasks: prev.tasks.filter((t) => t.id !== id),
     }));
 
-  const payBill = (id: string, paidAmount: number, receiptDataUrl?: string) =>
+  const payBill = (
+    id: string,
+    paidAmount: number,
+    receiptDataUrl?: string,
+    driveLink?: string
+  ) =>
     setData((prev) => ({
       ...prev,
       bills: prev.bills.map((b) => {
@@ -333,6 +338,7 @@ export function useHouseholdStore() {
           amount: paidAmount,
           paidAt: todayStr(),
           receiptDataUrl,
+          driveLink,
         };
         return {
           ...b,
@@ -472,6 +478,40 @@ export function useHouseholdStore() {
       ),
     }));
 
+  const applyRemoteSharedData = (shared: Partial<HouseholdData>) => {
+    setData((prev) => ({
+      ...prev,
+      ...shared,
+      // Always preserve each phone's own theme, appearance & activeUser!
+      theme: prev.theme,
+      appearance: prev.appearance,
+      profile: {
+        ...prev.profile,
+        ...(shared.profile || {}),
+        activeUser: prev.profile.activeUser,
+      },
+    }));
+  };
+
+  const mergeGoogleEvents = (incoming: Omit<CalendarEvent, 'id'>[]) => {
+    setData((prev) => {
+      const existingGoogleIds = new Set(
+        prev.events.map((e) => e.googleEventId).filter(Boolean)
+      );
+      const existingKeys = new Set(
+        prev.events.map((e) => `${e.title.toLowerCase()}|${e.date}`)
+      );
+      const fresh: CalendarEvent[] = [];
+      for (const ev of incoming) {
+        if (ev.googleEventId && existingGoogleIds.has(ev.googleEventId)) continue;
+        if (existingKeys.has(`${ev.title.toLowerCase()}|${ev.date}`)) continue;
+        fresh.push({ ...ev, id: `eg_${Date.now()}_${fresh.length}` });
+      }
+      if (fresh.length === 0) return prev;
+      return { ...prev, events: [...fresh, ...prev.events] };
+    });
+  };
+
   const resetDemoData = () => {
     setData(createInitialData());
   };
@@ -503,6 +543,8 @@ export function useHouseholdStore() {
     updateMember,
     deleteMember,
     addMedLog,
+    applyRemoteSharedData,
+    mergeGoogleEvents,
     resetDemoData,
   };
 }

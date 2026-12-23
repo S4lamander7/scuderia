@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Camera,
+  ExternalLink,
   FileText,
   Plus,
   Receipt,
@@ -9,6 +10,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { getGoogleToken, uploadReceiptToGoogleDrive } from '../lib/googleApis';
 import {
   ExpenseCategory,
   ExpenseItem,
@@ -70,6 +72,7 @@ export const ExpensesDrawer: React.FC<ExpensesDrawerProps> = ({
   const [note, setNote] = useState('');
   const [receiptDataUrl, setReceiptDataUrl] = useState<string | undefined>();
   const [receiptName, setReceiptName] = useState<string | undefined>();
+  const [uploadingDrive, setUploadingDrive] = useState(false);
 
   const paidBillsTotal = useMemo(
     () => data.bills.filter((b) => b.paid).reduce((s, b) => s + b.amount, 0),
@@ -108,10 +111,34 @@ export const ExpensesDrawer: React.FC<ExpensesDrawerProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const num = parseFloat(amount);
     if (!title.trim() || isNaN(num) || num <= 0) return;
+
+    let driveLink: string | undefined;
+    const token = getGoogleToken();
+    if (receiptDataUrl && token) {
+      setUploadingDrive(true);
+      const subfolder =
+        lhdnTag !== 'None'
+          ? `LHDN - ${lhdnTag.replace(/\//g, '-')}`
+          : date.slice(0, 7);
+      const safeName = `${date}_${title
+        .trim()
+        .replace(/[^a-zA-Z0-9]+/g, '_')}_${data.profile.currency}${num.toFixed(0)}.jpg`;
+      const uploaded = await uploadReceiptToGoogleDrive(
+        token,
+        receiptDataUrl,
+        safeName,
+        subfolder
+      );
+      if (uploaded?.webViewLink) {
+        driveLink = uploaded.webViewLink;
+      }
+      setUploadingDrive(false);
+    }
+
     onAddExpense({
       title: title.trim(),
       amount: num,
@@ -121,7 +148,9 @@ export const ExpensesDrawer: React.FC<ExpensesDrawerProps> = ({
       lhdnTag,
       note: note.trim() || undefined,
       receiptName,
-      receiptDataUrl,
+      // If backed up to Google Drive, keep cloud payload lean by skipping huge inline base64
+      receiptDataUrl: driveLink ? undefined : receiptDataUrl,
+      driveLink,
     });
     setTitle('');
     setAmount('');
@@ -323,13 +352,14 @@ export const ExpensesDrawer: React.FC<ExpensesDrawerProps> = ({
 
             <button
               type="submit"
+              disabled={uploadingDrive}
               className="w-full py-2.5 rounded-full text-sm font-extrabold"
               style={{
                 backgroundColor: 'var(--primary)',
                 color: 'var(--primary-text)',
               }}
             >
-              Save Expense
+              {uploadingDrive ? 'Uploading Receipt to Google Drive...' : 'Save Expense'}
             </button>
           </form>
         )}
@@ -397,6 +427,21 @@ export const ExpensesDrawer: React.FC<ExpensesDrawerProps> = ({
                         <Tag className="w-2.5 h-2.5" />
                         LHDN: {ex.lhdnTag}
                       </span>
+                    )}
+                    {ex.driveLink && (
+                      <a
+                        href={ex.driveLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
+                        style={{
+                          backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                          color: '#10b981',
+                        }}
+                      >
+                        <ExternalLink className="w-2.5 h-2.5" />
+                        Google Drive
+                      </a>
                     )}
                     {ex.receiptDataUrl && (
                       <button

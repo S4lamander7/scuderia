@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { getGoogleToken, uploadReceiptToGoogleDrive } from '../lib/googleApis';
 import {
   BillItem,
   HouseholdData,
@@ -31,7 +32,12 @@ interface TasksScreenProps {
   onToggleTask: (id: string) => void;
   onDeleteTask: (id: string) => void;
   onAddBill: (bill: Omit<BillItem, 'id'>) => void;
-  onPayBill: (id: string, amount: number, receiptDataUrl?: string) => void;
+  onPayBill: (
+    id: string,
+    amount: number,
+    receiptDataUrl?: string,
+    driveLink?: string
+  ) => void;
   onUnpayBill: (id: string) => void;
   onDeleteBill: (id: string) => void;
 }
@@ -181,14 +187,31 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
     }
   };
 
-  const handleConfirmPayBill = (e: React.FormEvent) => {
+  const handleConfirmPayBill = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!payingBill) return;
     const amt = parseFloat(payAmountInput);
+    const finalAmt = isNaN(amt) ? payingBill.amount : amt;
+
+    let driveLink: string | undefined;
+    const token = getGoogleToken();
+    if (payReceiptUrl && token) {
+      const month = new Date().toISOString().slice(0, 7);
+      const safeName = `${month}_BILL_${payingBill.title.replace(/[^a-zA-Z0-9]+/g, '_')}_${data.profile.currency}${finalAmt.toFixed(0)}.jpg`;
+      const uploaded = await uploadReceiptToGoogleDrive(
+        token,
+        payReceiptUrl,
+        safeName,
+        `Bills - ${month}`
+      );
+      if (uploaded?.webViewLink) driveLink = uploaded.webViewLink;
+    }
+
     onPayBill(
       payingBill.id,
-      isNaN(amt) ? payingBill.amount : amt,
-      payReceiptUrl
+      finalAmt,
+      driveLink ? undefined : payReceiptUrl,
+      driveLink
     );
     setPayingBill(null);
   };

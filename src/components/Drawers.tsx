@@ -2,7 +2,11 @@ import React, { useState } from 'react';
 import {
   Baby,
   Check,
+  Cloud,
+  Copy,
   History,
+  LogIn,
+  LogOut,
   Monitor,
   Moon,
   Palette,
@@ -18,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { APP_VERSION, CHANGELOG } from '../changelog';
+import { CloudSyncState } from '../hooks/useCloudSync';
 import { calcAgeLabel } from '../store/useHouseholdStore';
 import { THEME_ORDER, THEMES } from '../themes';
 import {
@@ -526,6 +531,7 @@ export const ChatDrawer: React.FC<{
 export const SettingsDrawer: React.FC<{
   data: HouseholdData;
   resolvedDark: boolean;
+  cloud: CloudSyncState;
   onClose: () => void;
   onSetTheme: (theme: ThemeId) => void;
   onSetAppearance: (mode: AppearanceMode) => void;
@@ -534,6 +540,7 @@ export const SettingsDrawer: React.FC<{
 }> = ({
   data,
   resolvedDark,
+  cloud,
   onClose,
   onSetTheme,
   onSetAppearance,
@@ -544,6 +551,29 @@ export const SettingsDrawer: React.FC<{
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
+  const [joinInput, setJoinInput] = useState('');
+  const [joinMsg, setJoinMsg] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  const handleCopyCode = () => {
+    if (!cloud.inviteCode) return;
+    navigator.clipboard?.writeText(cloud.inviteCode);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2000);
+  };
+
+  const handleJoinCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!joinInput.trim()) return;
+    setJoinMsg('Joining...');
+    const res = await cloud.joinByCode(joinInput);
+    if (res.ok) {
+      setJoinMsg('Connected to partner household! ✓');
+      setJoinInput('');
+    } else {
+      setJoinMsg(res.error || 'Invalid code');
+    }
+  };
 
   const handleCheckUpdate = async () => {
     setCheckingUpdate(true);
@@ -596,6 +626,131 @@ export const SettingsDrawer: React.FC<{
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+
+        {/* Cloud Sync & Google Account */}
+        <div
+          className="p-4 rounded-3xl space-y-3"
+          style={{ backgroundColor: 'var(--surface-soft)' }}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Cloud className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+              <p className="text-xs font-extrabold uppercase tracking-wider">
+                Cloud Sync & Google
+              </p>
+            </div>
+            <span
+              className="text-[10px] font-bold px-2.5 py-0.5 rounded-full capitalize"
+              style={{
+                backgroundColor:
+                  cloud.syncStatus === 'synced'
+                    ? 'rgba(16, 185, 129, 0.16)'
+                    : 'var(--primary-soft)',
+                color:
+                  cloud.syncStatus === 'synced' ? '#10b981' : 'var(--primary)',
+              }}
+            >
+              {cloud.syncStatus === 'synced' ? 'Synced ✓' : cloud.syncStatus}
+            </span>
+          </div>
+
+          {!cloud.user ? (
+            <div className="space-y-2.5">
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                Sign in with Google for live 2-phone sync, automatic Google Calendar sync, and Google Drive receipt folders.
+              </p>
+              <button
+                onClick={cloud.signInWithGoogle}
+                className="w-full py-2.5 rounded-full text-xs font-extrabold inline-flex items-center justify-center gap-2 transition active:scale-95"
+                style={{
+                  backgroundColor: 'var(--primary)',
+                  color: 'var(--primary-text)',
+                }}
+              >
+                <LogIn className="w-4 h-4" />
+                Sign in with Google
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <p className="font-extrabold truncate">{cloud.user.email}</p>
+                  <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    {cloud.hasGoogleToken
+                      ? 'Calendar & Drive connected ✓'
+                      : 'Re-sign in to refresh Calendar/Drive token'}
+                  </p>
+                </div>
+                <button
+                  onClick={cloud.signOut}
+                  className="p-2 rounded-full shrink-0"
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
+                  title="Sign out"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {cloud.inviteCode && (
+                <div
+                  className="p-3 rounded-2xl flex items-center justify-between"
+                  style={{ backgroundColor: 'var(--surface)' }}
+                >
+                  <div>
+                    <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
+                      Household Invite Code
+                    </p>
+                    <p className="text-base font-extrabold tracking-widest" style={{ color: 'var(--primary)' }}>
+                      {cloud.inviteCode}
+                    </p>
+                  </div>
+                  <button
+                    onClick={handleCopyCode}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold"
+                    style={{
+                      backgroundColor: 'var(--primary-soft)',
+                      color: 'var(--primary)',
+                    }}
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    {copiedCode ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+              )}
+
+              <form onSubmit={handleJoinCode} className="flex items-center gap-1.5">
+                <input
+                  value={joinInput}
+                  onChange={(e) => setJoinInput(e.target.value)}
+                  placeholder="Join partner's code (e.g. SCU7X2)"
+                  className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold outline-none uppercase"
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                />
+                <button
+                  type="submit"
+                  className="px-3.5 py-2 rounded-xl text-xs font-extrabold"
+                  style={{
+                    backgroundColor: 'var(--primary)',
+                    color: 'var(--primary-text)',
+                  }}
+                >
+                  Join
+                </button>
+              </form>
+              {joinMsg && (
+                <p className="text-xs font-semibold" style={{ color: 'var(--primary)' }}>
+                  {joinMsg}
+                </p>
+              )}
+              {cloud.syncError && (
+                <p className="text-xs font-semibold text-red-500">
+                  {cloud.syncError}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Light / Dark / Auto Mode */}

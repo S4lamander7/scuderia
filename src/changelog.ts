@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,16 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.3.0',
+    date: '23 Dec 2026',
+    highlights: [
+      '1-Tap Google Sign-In + Real-Time 2-Phone Household Sync via Supabase!',
+      '6-character Household Invite Code to link husband & wife phones while keeping themes separate per phone',
+      'Automatic Google Calendar Sync (push new events directly + pull upcoming Google Calendar events)',
+      'Auto-upload Expense & Bill receipts directly into organized Google Drive folders (Scuderia Receipts / YYYY-MM or LHDN)',
+    ],
+  },
   {
     version: '0.2.0',
     date: '23 Dec 2026',

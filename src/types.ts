@@ -27,6 +27,7 @@ export interface BillPaymentRecord {
   amount: number;
   paidAt: string;
   receiptDataUrl?: string;
+  driveLink?: string;
 }
 
 export interface BillItem {
@@ -71,6 +72,7 @@ export interface ExpenseItem {
   note?: string;
   receiptName?: string;
   receiptDataUrl?: string;
+  driveLink?: string;
 }
 
 export type RestockCategory =
@@ -100,6 +102,7 @@ export interface CalendarEvent {
   notes?: string;
   category: EventCategory;
   reminder: boolean;
+  googleEventId?: string;
 }
 
 export interface MedLogEntry {

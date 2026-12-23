@@ -5,20 +5,29 @@ import {
   BellOff,
   CalendarPlus,
   Car,
+  Check,
   ChevronLeft,
   ChevronRight,
   Heart,
   Home,
   Plus,
+  RefreshCw,
   Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  getGoogleToken,
+  pullUpcomingGoogleCalendarEvents,
+  pushEventToGoogleCalendar,
+} from '../lib/googleApis';
 import { CalendarEvent, EventCategory, HouseholdData } from '../types';
 
 interface CalendarScreenProps {
   data: HouseholdData;
+  hasGoogleToken: boolean;
   onAddEvent: (ev: Omit<CalendarEvent, 'id'>) => void;
+  onMergeGoogleEvents: (events: Omit<CalendarEvent, 'id'>[]) => void;
   onDeleteEvent: (id: string) => void;
   onToggleReminder: (id: string) => void;
 }
@@ -28,7 +37,9 @@ const toIso = (y: number, m: number, d: number) =>
 
 export const CalendarScreen: React.FC<CalendarScreenProps> = ({
   data,
+  hasGoogleToken,
   onAddEvent,
+  onMergeGoogleEvents,
   onDeleteEvent,
   onToggleReminder,
 }) => {
@@ -38,6 +49,8 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
   const [selectedDate, setSelectedDate] = useState(
     toIso(now.getFullYear(), now.getMonth(), now.getDate())
   );
+  const [syncingCal, setSyncingCal] = useState(false);
+  const [calToast, setCalToast] = useState<string | null>(null);
 
   const [showNew, setShowNew] = useState(false);
   const [title, setTitle] = useState('');
@@ -119,10 +132,29 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
     }
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleSyncFromGoogle = async () => {
+    const token = getGoogleToken();
+    if (!token) {
+      setCalToast('Sign in with Google in Settings first!');
+      setTimeout(() => setCalToast(null), 2600);
+      return;
+    }
+    setSyncingCal(true);
+    const pulled = await pullUpcomingGoogleCalendarEvents(token);
+    onMergeGoogleEvents(pulled);
+    setSyncingCal(false);
+    setCalToast(
+      pulled.length > 0
+        ? `Synced ${pulled.length} upcoming Google Calendar event(s) ✓`
+        : 'Google Calendar is up to date ✓'
+    );
+    setTimeout(() => setCalToast(null), 3000);
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    onAddEvent({
+    const baseEvent: Omit<CalendarEvent, 'id'> = {
       title: title.trim(),
       date,
       time,
@@ -130,7 +162,19 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
       notes: notes.trim() || undefined,
       category,
       reminder: true,
-    });
+    };
+
+    const token = getGoogleToken();
+    if (token) {
+      const pushed = await pushEventToGoogleCalendar(token, baseEvent);
+      if (pushed?.id) {
+        baseEvent.googleEventId = pushed.id;
+        setCalToast('Event auto-synced to Google Calendar ✓');
+        setTimeout(() => setCalToast(null), 3000);
+      }
+    }
+
+    onAddEvent(baseEvent);
     setTitle('');
     setLocation('');
     setNotes('');
@@ -147,22 +191,50 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
             {monthLabel}
           </p>
         </div>
-        <button
-          onClick={() => {
-            setDate(selectedDate);
-            setShowNew(true);
-          }}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-extrabold transition active:scale-95"
+        <div className="flex items-center gap-2">
+          {hasGoogleToken && (
+            <button
+              onClick={handleSyncFromGoogle}
+              disabled={syncingCal}
+              className="inline-flex items-center gap-1 px-3 py-2.5 rounded-full text-xs font-bold transition active:scale-95"
+              style={{
+                backgroundColor: 'var(--primary-soft)',
+                color: 'var(--primary)',
+              }}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingCal ? 'animate-spin' : ''}`} />
+              Sync
+            </button>
+          )}
+          <button
+            onClick={() => {
+              setDate(selectedDate);
+              setShowNew(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-extrabold transition active:scale-95"
+            style={{
+              backgroundColor: 'var(--primary)',
+              color: 'var(--primary-text)',
+              boxShadow: 'var(--shadow)',
+            }}
+          >
+            <Plus className="w-4 h-4 stroke-[2.8]" />
+            New event
+          </button>
+        </div>
+      </div>
+
+      {calToast && (
+        <div
+          className="rounded-2xl px-4 py-2.5 text-xs font-bold"
           style={{
-            backgroundColor: 'var(--primary)',
-            color: 'var(--primary-text)',
-            boxShadow: 'var(--shadow)',
+            backgroundColor: 'var(--primary-soft)',
+            color: 'var(--primary)',
           }}
         >
-          <Plus className="w-4 h-4 stroke-[2.8]" />
-          New event
-        </button>
-      </div>
+          {calToast}
+        </div>
+      )}
 
       {/* Calendar Grid Card */}
       <div className="card-surface rounded-[28px] p-4">
@@ -293,17 +365,30 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
                   {ev.reminder ? 'Reminder on' : 'Reminder off'}
                 </button>
 
-                <button
-                  onClick={() => openGoogleCalendar(ev)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition active:scale-95"
-                  style={{
-                    backgroundColor: 'var(--primary-soft)',
-                    color: 'var(--primary)',
-                  }}
-                >
-                  <CalendarPlus className="w-3.5 h-3.5" />
-                  + Google Calendar
-                </button>
+                {ev.googleEventId ? (
+                  <span
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold"
+                    style={{
+                      backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                      color: '#10b981',
+                    }}
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    Google Synced
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => openGoogleCalendar(ev)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition active:scale-95"
+                    style={{
+                      backgroundColor: 'var(--primary-soft)',
+                      color: 'var(--primary)',
+                    }}
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5" />
+                    + Google Calendar
+                  </button>
+                )}
               </div>
             </div>
           ))
