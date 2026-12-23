@@ -8,10 +8,29 @@ import {
 } from '../lib/googleApis';
 import { HouseholdData } from '../types';
 
+const PENDING_JOIN_KEY = 'scuderia_pending_join_code';
+
+export function getPendingJoinCode(): string | null {
+  try {
+    return localStorage.getItem(PENDING_JOIN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingJoinCode() {
+  try {
+    localStorage.removeItem(PENDING_JOIN_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 export interface CloudSyncState {
   user: User | null;
   householdId: string | null;
   inviteCode: string | null;
+  pendingJoinCode: string | null;
   syncStatus: 'local' | 'connecting' | 'synced' | 'syncing' | 'error';
   syncError: string | null;
   hasGoogleToken: boolean;
@@ -46,6 +65,24 @@ export function useCloudSync(
   const [user, setUser] = useState<User | null>(null);
   const [householdId, setHouseholdId] = useState<string | null>(null);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [pendingJoinCode, setPendingJoinCode] = useState<string | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get('join')?.trim().toUpperCase();
+      if (fromUrl) {
+        localStorage.setItem(PENDING_JOIN_KEY, fromUrl);
+        params.delete('join');
+        const cleanUrl = `${window.location.pathname}${
+          params.toString() ? `?${params.toString()}` : ''
+        }${window.location.hash}`;
+        window.history.replaceState({}, '', cleanUrl);
+        return fromUrl;
+      }
+    } catch {
+      // ignore
+    }
+    return getPendingJoinCode();
+  });
   const [syncStatus, setSyncStatus] =
     useState<CloudSyncState['syncStatus']>('local');
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -61,6 +98,41 @@ export function useCloudSync(
       setSyncStatus('connecting');
       setSyncError(null);
       try {
+        // If user arrived via a ?join=CODE invite link, auto-join partner's household first!
+        const pending = getPendingJoinCode();
+        if (pending) {
+          const { data: joinedId, error: joinErr } = await supabase.rpc(
+            'join_household_by_code',
+            {
+              p_code: pending,
+              p_email: authUser.email || null,
+            }
+          );
+          clearPendingJoinCode();
+          setPendingJoinCode(null);
+          if (!joinErr && joinedId) {
+            const { data: hh, error: hhErr } = await supabase
+              .from('households')
+              .select('id, invite_code, data')
+              .eq('id', joinedId)
+              .single();
+            if (!hhErr && hh) {
+              setHouseholdId(hh.id);
+              setInviteCode(hh.invite_code);
+              if (hh.data && Object.keys(hh.data).length > 0) {
+                isApplyingRemoteRef.current = true;
+                lastPushedJsonRef.current = JSON.stringify(hh.data);
+                onRemoteData(hh.data as Partial<HouseholdData>);
+                setTimeout(() => {
+                  isApplyingRemoteRef.current = false;
+                }, 300);
+              }
+              setSyncStatus('synced');
+              return;
+            }
+          }
+        }
+
         const { data: memberships, error: memErr } = await supabase
           .from('household_members')
           .select('household_id')
@@ -277,6 +349,7 @@ export function useCloudSync(
     user,
     householdId,
     inviteCode,
+    pendingJoinCode,
     syncStatus,
     syncError,
     hasGoogleToken,

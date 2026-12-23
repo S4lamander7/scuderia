@@ -111,6 +111,24 @@ export default function App() {
       style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
     >
       <main className="w-full max-w-md min-h-screen relative">
+        {cloud.pendingJoinCode && !cloud.user && (
+          <div className="px-4 pt-3">
+            <button
+              onClick={cloud.signInWithGoogle}
+              className="w-full py-3 px-4 rounded-2xl text-xs font-extrabold flex items-center justify-between gap-2 transition active:scale-[0.98]"
+              style={{
+                backgroundColor: 'var(--primary)',
+                color: 'var(--primary-text)',
+                boxShadow: 'var(--shadow)',
+              }}
+            >
+              <span>💌 Invited to Household ({cloud.pendingJoinCode})</span>
+              <span className="bg-white/20 px-3 py-1 rounded-full shrink-0">
+                Sign in to Join →
+              </span>
+            </button>
+          </div>
+        )}
         {otaAvailableVersion && (
           <div className="px-4 pt-3">
             <button

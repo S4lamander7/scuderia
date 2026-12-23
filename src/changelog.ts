@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.5.1';
+export const APP_VERSION = '0.6.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.6.0',
+    date: '23 Dec 2026',
+    highlights: [
+      '1-Tap "Share link" button in Settings (sends WhatsApp-ready ?join=CODE invite link like Life360!)',
+      'Auto-join partner household banner when opening a shared invite link',
+    ],
+  },
   {
     version: '0.5.1',
     date: '23 Dec 2026',

@@ -15,6 +15,7 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
+  Share2,
   Sun,
   Thermometer,
   Trash2,
@@ -562,6 +563,27 @@ export const SettingsDrawer: React.FC<{
     setTimeout(() => setCopiedCode(false), 2000);
   };
 
+  const handleShareInviteLink = async () => {
+    if (!cloud.inviteCode) return;
+    const inviteUrl = `https://s4lamander7.github.io/scuderia/?join=${cloud.inviteCode}`;
+    const shareText = `Join our Scuderia home app! Tap the link and sign in with Google to sync our household (Code: ${cloud.inviteCode}):`;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: 'Join Scuderia',
+          text: shareText,
+          url: inviteUrl,
+        });
+        return;
+      }
+    } catch {
+      // user cancelled or share unsupported, fall through to clipboard
+    }
+    navigator.clipboard?.writeText(`${shareText} ${inviteUrl}`);
+    setJoinMsg('Invite link copied! Paste it in WhatsApp ✓');
+    setTimeout(() => setJoinMsg(null), 3000);
+  };
+
   const handleJoinCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!joinInput.trim()) return;
@@ -712,7 +734,7 @@ export const SettingsDrawer: React.FC<{
 
               {cloud.inviteCode && (
                 <div
-                  className="p-3 rounded-2xl flex items-center justify-between"
+                  className="p-3 rounded-2xl flex items-center justify-between gap-2"
                   style={{ backgroundColor: 'var(--surface)' }}
                 >
                   <div>
@@ -723,17 +745,30 @@ export const SettingsDrawer: React.FC<{
                       {cloud.inviteCode}
                     </p>
                   </div>
-                  <button
-                    onClick={handleCopyCode}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold"
-                    style={{
-                      backgroundColor: 'var(--primary-soft)',
-                      color: 'var(--primary)',
-                    }}
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    {copiedCode ? 'Copied!' : 'Copy'}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={handleCopyCode}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold"
+                      style={{
+                        backgroundColor: 'var(--surface-soft)',
+                        color: 'var(--text)',
+                      }}
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      {copiedCode ? 'Copied' : 'Code'}
+                    </button>
+                    <button
+                      onClick={handleShareInviteLink}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold"
+                      style={{
+                        backgroundColor: 'var(--primary-soft)',
+                        color: 'var(--primary)',
+                      }}
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      Share link
+                    </button>
+                  </div>
                 </div>
               )}
 
