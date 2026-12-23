@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { getGoogleToken, uploadReceiptToGoogleDrive } from '../lib/googleApis';
+import { DatePickerField } from './DatePickerField';
 import {
   ExpenseCategory,
   ExpenseItem,
@@ -270,12 +271,10 @@ export const ExpensesDrawer: React.FC<ExpensesDrawerProps> = ({
                 className="px-3.5 py-2.5 rounded-2xl text-sm font-semibold outline-none"
                 style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
               />
-              <input
-                type="date"
+              <DatePickerField
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="px-3 py-2.5 rounded-2xl text-xs font-semibold outline-none"
-                style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                onChange={setDate}
+                className="px-3 py-2.5 rounded-2xl text-xs"
               />
             </div>
 

@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.7.0';
+export const APP_VERSION = '0.7.1';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,15 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.7.1',
+    date: '23 Dec 2026',
+    highlights: [
+      'Custom minimalist theme-matched Date Picker across the entire app (replaces default Android teal calendar popup!)',
+      'Sleek floating bottom OTA Update pill (never shifts or breaks the top Hero gradient!)',
+      'Upgraded Google Sign-In to direct Google Identity Services (shows "Scuderia" cleanly when supported)',
+    ],
+  },
   {
     version: '0.7.0',
     date: '23 Dec 2026',

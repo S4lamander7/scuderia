@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { APP_VERSION, CHANGELOG } from '../changelog';
 import { CloudSyncState } from '../hooks/useCloudSync';
+import { DatePickerField } from './DatePickerField';
 import { calcAgeLabel } from '../store/useHouseholdStore';
 import { THEME_ORDER, THEMES } from '../themes';
 import {
@@ -208,12 +209,10 @@ export const KidsDrawer: React.FC<{
                 <option value="Pet">Pet</option>
                 <option value="Other">Other</option>
               </select>
-              <input
-                type="date"
+              <DatePickerField
                 value={newDob}
-                onChange={(e) => setNewDob(e.target.value)}
-                className="px-3 py-2 rounded-xl text-xs font-semibold outline-none"
-                style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                onChange={setNewDob}
+                className="px-3 py-2 rounded-xl text-xs"
               />
             </div>
             <button
@@ -245,13 +244,10 @@ export const KidsDrawer: React.FC<{
               </div>
               <div className="p-3 rounded-2xl" style={{ backgroundColor: 'var(--surface-soft)' }}>
                 <p className="font-bold opacity-70">Date of Birth</p>
-                <input
-                  type="date"
+                <DatePickerField
                   value={activeMember.dob}
-                  onChange={(e) =>
-                    onUpdateMember(activeMember.id, { dob: e.target.value })
-                  }
-                  className="w-full mt-1 font-extrabold bg-transparent outline-none"
+                  onChange={(val) => onUpdateMember(activeMember.id, { dob: val })}
+                  className="w-full mt-1 py-0.5 text-xs"
                 />
               </div>
               <div className="p-3 rounded-2xl" style={{ backgroundColor: 'var(--surface-soft)' }}>
@@ -925,12 +921,10 @@ export const SettingsDrawer: React.FC<{
               <label className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
                 Together Since
               </label>
-              <input
-                type="date"
+              <DatePickerField
                 value={profile.togetherSince}
-                onChange={(e) => onUpdateProfile({ togetherSince: e.target.value })}
-                className="w-full mt-1 px-3 py-2 rounded-xl text-xs font-bold outline-none"
-                style={{ backgroundColor: 'var(--surface-soft)', color: 'var(--text)' }}
+                onChange={(val) => onUpdateProfile({ togetherSince: val })}
+                className="w-full mt-1 px-3 py-2 rounded-xl text-xs"
               />
             </div>
             <div>

@@ -21,6 +21,7 @@ import {
   pullUpcomingGoogleCalendarEvents,
   pushEventToGoogleCalendar,
 } from '../lib/googleApis';
+import { DatePickerField } from '../components/DatePickerField';
 import { CalendarEvent, EventCategory, HouseholdData } from '../types';
 
 interface CalendarScreenProps {
@@ -433,15 +434,10 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
               }}
             />
             <div className="grid grid-cols-2 gap-2.5">
-              <input
-                type="date"
+              <DatePickerField
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="px-3.5 py-2.5 rounded-2xl text-xs font-semibold outline-none"
-                style={{
-                  backgroundColor: 'var(--surface-soft)',
-                  color: 'var(--text)',
-                }}
+                onChange={setDate}
+                className="px-3.5 py-2.5 rounded-2xl text-xs"
               />
               <input
                 type="time"

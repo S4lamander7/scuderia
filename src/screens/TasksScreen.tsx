@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { getGoogleToken, uploadReceiptToGoogleDrive } from '../lib/googleApis';
+import { DatePickerField } from '../components/DatePickerField';
 import {
   BillItem,
   HouseholdData,
@@ -771,15 +772,10 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              <input
-                type="date"
+              <DatePickerField
                 value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="px-3.5 py-2.5 rounded-2xl text-xs font-semibold outline-none"
-                style={{
-                  backgroundColor: 'var(--surface-soft)',
-                  color: 'var(--text)',
-                }}
+                onChange={setDueDate}
+                className="px-3.5 py-2.5 rounded-2xl text-xs"
               />
               <select
                 value={recurrence}

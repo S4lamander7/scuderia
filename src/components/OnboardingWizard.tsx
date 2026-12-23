@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { THEME_ORDER, THEMES } from '../themes';
+import { DatePickerField } from './DatePickerField';
 import {
   AppearanceMode,
   FamilyMember,
@@ -282,15 +283,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     >
                       Together Since
                     </label>
-                    <input
-                      type="date"
+                    <DatePickerField
                       value={togetherSince}
-                      onChange={(e) => setTogetherSince(e.target.value)}
-                      className="w-full mt-1 px-3 py-2.5 rounded-2xl text-xs font-semibold outline-none"
-                      style={{
-                        backgroundColor: 'var(--surface-soft)',
-                        color: 'var(--text)',
-                      }}
+                      onChange={setTogetherSince}
+                      className="w-full mt-1 px-3 py-2.5 rounded-2xl text-xs"
                     />
                   </div>
                   <div>
@@ -343,15 +339,10 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                           color: 'var(--text)',
                         }}
                       />
-                      <input
-                        type="date"
+                      <DatePickerField
                         value={kidDob}
-                        onChange={(e) => setKidDob(e.target.value)}
-                        className="px-3 py-2 rounded-2xl text-xs font-semibold outline-none"
-                        style={{
-                          backgroundColor: 'var(--surface-soft)',
-                          color: 'var(--text)',
-                        }}
+                        onChange={setKidDob}
+                        className="px-3 py-2 rounded-2xl text-xs"
                       />
                     </div>
                   )}

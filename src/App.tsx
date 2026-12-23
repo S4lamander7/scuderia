@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, X } from 'lucide-react';
 import { APP_VERSION } from './changelog';
 import { BottomNav } from './components/BottomNav';
 import { ChatDrawer, KidsDrawer, SettingsDrawer } from './components/Drawers';
@@ -137,43 +137,6 @@ export default function App() {
       style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
     >
       <main className="w-full max-w-md min-h-screen relative">
-        {cloud.pendingJoinCode && !cloud.user && (
-          <div className="px-4 pt-3">
-            <button
-              onClick={cloud.signInWithGoogle}
-              className="w-full py-3 px-4 rounded-2xl text-xs font-extrabold flex items-center justify-between gap-2 transition active:scale-[0.98]"
-              style={{
-                backgroundColor: 'var(--primary)',
-                color: 'var(--primary-text)',
-                boxShadow: 'var(--shadow)',
-              }}
-            >
-              <span>💌 Invited to Household ({cloud.pendingJoinCode})</span>
-              <span className="bg-white/20 px-3 py-1 rounded-full shrink-0">
-                Sign in to Join →
-              </span>
-            </button>
-          </div>
-        )}
-        {otaAvailableVersion && (
-          <div className="px-4 pt-3">
-            <button
-              onClick={applyOtaUpdate}
-              className="w-full py-2.5 px-4 rounded-2xl text-xs font-extrabold flex items-center justify-between transition active:scale-[0.98]"
-              style={{
-                backgroundColor: 'var(--primary)',
-                color: 'var(--primary-text)',
-                boxShadow: 'var(--shadow)',
-              }}
-            >
-              <span>✨ New update v{otaAvailableVersion} ready!</span>
-              <span className="inline-flex items-center gap-1 bg-white/20 px-2.5 py-1 rounded-full">
-                <RefreshCw className="w-3 h-3" />
-                Update now
-              </span>
-            </button>
-          </div>
-        )}
         {activeTab === 'home' && (
           <HomeScreen
             data={data}
@@ -249,6 +212,68 @@ export default function App() {
               setShowRecipes(true);
             }}
           />
+        )}
+
+        {/* Clean floating toast banners above bottom nav (never pushes Hero header!) */}
+        {(otaAvailableVersion || (cloud.pendingJoinCode && !cloud.user)) && (
+          <div
+            className="fixed left-0 right-0 z-40 flex justify-center px-4 pointer-events-none"
+            style={{ bottom: 'calc(5.6rem + env(safe-area-inset-bottom, 0px))' }}
+          >
+            <div className="w-full max-w-md space-y-2 pointer-events-auto">
+              {cloud.pendingJoinCode && !cloud.user && (
+                <button
+                  onClick={cloud.signInWithGoogle}
+                  className="w-full py-3 px-4 rounded-full text-xs font-extrabold flex items-center justify-between gap-2 transition active:scale-[0.98]"
+                  style={{
+                    backgroundColor: 'var(--primary)',
+                    color: 'var(--primary-text)',
+                    boxShadow: '0 12px 28px -6px rgba(0,0,0,0.28)',
+                  }}
+                >
+                  <span>💌 Invited ({cloud.pendingJoinCode})</span>
+                  <span className="bg-white/20 px-3 py-1 rounded-full shrink-0">
+                    Sign in to Join →
+                  </span>
+                </button>
+              )}
+              {otaAvailableVersion && (
+                <div
+                  className="w-full py-2.5 pl-4 pr-2.5 rounded-full text-xs font-extrabold flex items-center justify-between gap-2 backdrop-blur-md"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    color: 'var(--text)',
+                    border: '1px solid var(--primary)',
+                    boxShadow: '0 12px 28px -6px rgba(0,0,0,0.22)',
+                  }}
+                >
+                  <span className="truncate">
+                    ✨ Update <strong style={{ color: 'var(--primary)' }}>v{otaAvailableVersion}</strong> ready
+                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={applyOtaUpdate}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-extrabold transition active:scale-95"
+                      style={{
+                        backgroundColor: 'var(--primary)',
+                        color: 'var(--primary-text)',
+                      }}
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      Update
+                    </button>
+                    <button
+                      onClick={() => setOtaAvailableVersion(null)}
+                      className="p-1.5 rounded-full opacity-60 hover:opacity-100"
+                      aria-label="Dismiss update"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         )}
 
         <BottomNav

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { User } from '@supabase/supabase-js';
-import { GOOGLE_SCOPES, supabase } from '../lib/supabase';
+import { GOOGLE_SCOPES, GOOGLE_WEB_CLIENT_ID, supabase } from '../lib/supabase';
 import {
   clearGoogleToken,
   getGoogleToken,
@@ -289,6 +289,71 @@ export function useCloudSync(
   }, [data, householdId, user]);
 
   const signInWithGoogle = async () => {
+    const g = (window as any).google;
+    // Prefer direct Google Identity Services (shows "Scuderia" cleanly instead of supabase.co!)
+    if (g?.accounts?.id && g?.accounts?.oauth2) {
+      try {
+        const rawNonce = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+        const encoded = new TextEncoder().encode(rawNonce);
+        const hashBuf = await crypto.subtle.digest('SHA-256', encoded);
+        const hashedNonce = Array.from(new Uint8Array(hashBuf))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+
+        await new Promise<void>((resolve, reject) => {
+          g.accounts.id.initialize({
+            client_id: GOOGLE_WEB_CLIENT_ID,
+            nonce: hashedNonce,
+            use_fedcm_for_prompt: false,
+            callback: async (response: { credential?: string }) => {
+              if (!response?.credential) {
+                reject(new Error('No Google credential returned'));
+                return;
+              }
+              const { error } = await supabase.auth.signInWithIdToken({
+                provider: 'google',
+                token: response.credential,
+                nonce: rawNonce,
+              });
+              if (error) {
+                reject(error);
+                return;
+              }
+              // Request Calendar & Drive access token directly under "Scuderia"
+              try {
+                const tokenClient = g.accounts.oauth2.initTokenClient({
+                  client_id: GOOGLE_WEB_CLIENT_ID,
+                  scope: GOOGLE_SCOPES,
+                  callback: (tokRes: { access_token?: string }) => {
+                    if (tokRes?.access_token) {
+                      saveGoogleToken(tokRes.access_token);
+                      setHasGoogleToken(true);
+                    }
+                  },
+                });
+                tokenClient.requestAccessToken({ prompt: '' });
+              } catch {
+                // optional scope grant
+              }
+              resolve();
+            },
+          });
+
+          g.accounts.id.prompt((notification: any) => {
+            if (
+              notification.isNotDisplayed?.() ||
+              notification.isSkippedMoment?.()
+            ) {
+              reject(new Error('GIS prompt dismissed'));
+            }
+          });
+        });
+        return;
+      } catch {
+        // Fallback to standard Supabase OAuth redirect if One-Tap/GIS is suppressed in WebView
+      }
+    }
+
     const redirectTo = `${window.location.origin}${window.location.pathname}`;
     await supabase.auth.signInWithOAuth({
       provider: 'google',
