@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.3';
+export const APP_VERSION = '0.9.4';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,13 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.9.4',
+    date: '23 Dec 2026',
+    highlights: [
+      'Removed accidental partner-switch pill from Home top bar (each phone sets its own profile once in Settings)',
+    ],
+  },
   {
     version: '0.9.3',
     date: '23 Dec 2026',

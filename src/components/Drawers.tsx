@@ -934,7 +934,7 @@ export const SettingsDrawer: React.FC<{
             </div>
             <div>
               <label className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
-                Previewing As
+                This Phone&apos;s Profile
               </label>
               <div className="grid grid-cols-2 gap-1 mt-1">
                 {(['wife', 'husband'] as PartnerRole[]).map((role) => (

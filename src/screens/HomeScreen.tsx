@@ -164,20 +164,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </span>
               </button>
             )}
-            <button
-              onClick={() =>
-                onSwitchUser(profile.activeUser === 'wife' ? 'husband' : 'wife')
-              }
-              title="Tap to preview partner's view"
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md transition active:scale-95"
-              style={{
-                backgroundColor: 'rgba(255,255,255,0.18)',
-                color: 'var(--hero-text)',
-              }}
-            >
-              <UserRound className="w-3.5 h-3.5" />
-              <span>{activeName}</span>
-            </button>
           </div>
 
           <div className="flex items-center gap-2">
