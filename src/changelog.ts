@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.8.0';
+export const APP_VERSION = '0.9.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,15 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.9.0',
+    date: '23 Dec 2026',
+    highlights: [
+      'True Native Android Google Sign-In inside the APK (native bottom sheet saying "Sign in to Scuderia" — zero Chrome redirect, zero supabase.co URL!)',
+      'Auto-skip Onboarding after signing in with Google',
+      'Release Keystore signing support in GitHub Actions (Play Store ready!)',
+    ],
+  },
   {
     version: '0.8.0',
     date: '23 Dec 2026',

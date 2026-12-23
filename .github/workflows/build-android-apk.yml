@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag (e.g. v0.5.0). Defaults to public/version.json.'
+        description: 'Release tag (e.g. v0.9.0). Defaults to public/version.json.'
         required: false
         default: ''
 
@@ -55,11 +55,33 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Build Android APK
+      - name: Build Signed Release or Debug APK
+        id: build_apk
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "Building Signed Release APK..."
+            echo "$KEYSTORE_B64" | base64 -d > android/app/release.keystore
+            node scripts/configure-android-signing.js
+            echo "=== RELEASE KEYSTORE SHA-1 (Paste into Google Cloud Android OAuth Client) ==="
+            keytool -list -v -keystore android/app/release.keystore -alias "$KEY_ALIAS" -storepass "$STORE_PASSWORD" | grep -E "SHA1:|SHA256:"
+            cd android
+            chmod +x gradlew
+            ./gradlew assembleRelease --no-daemon
+            echo "apk_path=android/app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
+          else
+            echo "No ANDROID_KEYSTORE_BASE64 secret found — building Debug APK..."
+            cd android
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon
+            echo "=== DEBUG KEYSTORE SHA-1 ==="
+            keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep -E "SHA1:|SHA256:" || true
+            echo "apk_path=android/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Prepare APK metadata
         id: meta
@@ -68,7 +90,7 @@ jobs:
           TAG="${{ github.event.inputs.release_tag }}"
           if [ -z "$TAG" ]; then TAG="v${VER}"; fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          cp android/app/build/outputs/apk/debug/app-debug.apk "Scuderia-${TAG}.apk"
+          cp "${{ steps.build_apk.outputs.apk_path }}" "Scuderia-${TAG}.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -84,4 +106,4 @@ jobs:
           name: Scuderia ${{ steps.meta.outputs.tag }}
           files: Scuderia-${{ steps.meta.outputs.tag }}.apk
           generate_release_notes: false
-          body: "Native Android APK for Scuderia ${{ steps.meta.outputs.tag }}. Connects directly to live OTA updates!"
+          body: "Native Android APK for Scuderia ${{ steps.meta.outputs.tag }} with Native Google Sign-In & Live OTA Updates!"

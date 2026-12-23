@@ -67,6 +67,13 @@ export default function App() {
     setShowOnboarding(false);
   };
 
+  // Auto-skip onboarding once signed into Google / synced household
+  useEffect(() => {
+    if (cloud.user && showOnboarding) {
+      finishOnboarding();
+    }
+  }, [cloud.user, showOnboarding]);
+
   // Background OTA version check on launch
   useEffect(() => {
     fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' })
