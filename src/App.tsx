@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { APP_VERSION } from './changelog';
 import { BottomNav } from './components/BottomNav';
 import { ChatDrawer, KidsDrawer, SettingsDrawer } from './components/Drawers';
 import { ExpensesDrawer } from './components/ExpensesDrawer';
@@ -37,6 +39,37 @@ export default function App() {
   const [showMealPlanner, setShowMealPlanner] = useState(false);
   const [showRecipes, setShowRecipes] = useState(false);
   const [initialRecipeId, setInitialRecipeId] = useState<string | null>(null);
+  const [otaAvailableVersion, setOtaAvailableVersion] = useState<string | null>(null);
+
+  // Background OTA version check on launch
+  useEffect(() => {
+    fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((meta) => {
+        if (meta?.version && meta.version !== APP_VERSION) {
+          setOtaAvailableVersion(meta.version);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const applyOtaUpdate = async () => {
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await reg.update();
+          if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } finally {
+      window.location.reload();
+    }
+  };
 
   const [systemDark, setSystemDark] = useState(() =>
     typeof window !== 'undefined'
@@ -78,6 +111,25 @@ export default function App() {
       style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
     >
       <main className="w-full max-w-md min-h-screen relative">
+        {otaAvailableVersion && (
+          <div className="px-4 pt-3">
+            <button
+              onClick={applyOtaUpdate}
+              className="w-full py-2.5 px-4 rounded-2xl text-xs font-extrabold flex items-center justify-between transition active:scale-[0.98]"
+              style={{
+                backgroundColor: 'var(--primary)',
+                color: 'var(--primary-text)',
+                boxShadow: 'var(--shadow)',
+              }}
+            >
+              <span>✨ New update v{otaAvailableVersion} ready!</span>
+              <span className="inline-flex items-center gap-1 bg-white/20 px-2.5 py-1 rounded-full">
+                <RefreshCw className="w-3 h-3" />
+                Update now
+              </span>
+            </button>
+          </div>
+        )}
         {activeTab === 'home' && (
           <HomeScreen
             data={data}

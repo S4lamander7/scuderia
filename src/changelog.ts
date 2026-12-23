@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.4.1';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.4.1',
+    date: '23 Dec 2026',
+    highlights: [
+      'Upgraded OTA Update Checker: checks live server version directly and auto-reloads cleanly when a new update is ready',
+      'Added automatic "New Update Ready" banner on app open',
+    ],
+  },
   {
     version: '0.4.0',
     date: '23 Dec 2026',

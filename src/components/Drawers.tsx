@@ -579,25 +579,42 @@ export const SettingsDrawer: React.FC<{
     setCheckingUpdate(true);
     setUpdateStatus(null);
     try {
+      // 1. Check live version.json directly (bypasses browser/SW cache)
+      const res = await fetch(`./version.json?t=${Date.now()}`, {
+        cache: 'no-store',
+      });
+      let remoteVersion: string | null = null;
+      if (res.ok) {
+        const meta = await res.json();
+        remoteVersion = meta?.version || null;
+      }
+
+      // 2. Ask service worker to fetch latest bundle
       if ('serviceWorker' in navigator) {
         const reg = await navigator.serviceWorker.getRegistration();
         if (reg) {
           await reg.update();
           if (reg.waiting) {
-            setUpdateStatus('New OTA update ready! Reloading...');
             reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-            setTimeout(() => window.location.reload(), 800);
-            return;
           }
         }
       }
-      setTimeout(() => {
-        setCheckingUpdate(false);
-        setUpdateStatus(`You're on the latest version (v${APP_VERSION}) ✓`);
-      }, 500);
+
+      if (remoteVersion && remoteVersion !== APP_VERSION) {
+        setUpdateStatus(`Update v${remoteVersion} found! Installing OTA...`);
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        setTimeout(() => window.location.reload(), 900);
+        return;
+      }
+
+      setCheckingUpdate(false);
+      setUpdateStatus(`You're on the latest version (v${APP_VERSION}) ✓`);
     } catch {
       setCheckingUpdate(false);
-      setUpdateStatus(`Running v${APP_VERSION} (Local / Dev preview)`);
+      setUpdateStatus(`Running v${APP_VERSION} (Offline / Local preview)`);
     }
   };
 
