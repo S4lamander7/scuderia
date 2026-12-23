@@ -38,61 +38,200 @@ export const HeroMascot: React.FC<{ theme: ThemeId; className?: string }> = ({
 
   if (theme === 'gojo') {
     return (
-      <svg viewBox="0 0 120 120" className={className} fill="none">
-        {/* Hollow Purple Aura */}
-        <circle cx="60" cy="60" r="46" fill="url(#gojoGlow)" opacity="0.55" />
-        {/* Spiky white hair */}
+      <svg viewBox="0 0 140 140" className={className} fill="none">
+        {/* Exact transparent-background recreation of Gojo Unlimited Void diamond + blindfold + hand sign */}
+        {/* Outer diamond frame (split around blindfold) */}
         <path
-          d="M28 56 L22 36 L38 42 L44 20 L58 34 L70 18 L76 38 L94 32 L88 56 Z"
-          fill="#F8FAFC"
-          stroke="#C4B5FD"
-          strokeWidth="2.5"
+          d="M52 28 L70 10 L88 28"
+          stroke="#F8FAFC"
+          strokeWidth="5"
+          strokeLinecap="square"
+          strokeLinejoin="miter"
+        />
+        <path
+          d="M60 28 L70 18 L80 28"
+          stroke="#38BDF8"
+          strokeWidth="3"
+          strokeLinecap="square"
+          strokeLinejoin="miter"
+        />
+        {/* Lower outer diamond */}
+        <path
+          d="M28 58 L14 72 L70 128 L126 72 L112 58"
+          stroke="#F8FAFC"
+          strokeWidth="5"
+          strokeLinecap="square"
+          strokeLinejoin="miter"
+        />
+        {/* Lower inner diamond accent */}
+        <path
+          d="M32 64 L22 74 L70 121 L118 74 L108 64"
+          stroke="#38BDF8"
+          strokeWidth="2.4"
+          strokeLinecap="square"
+          strokeLinejoin="miter"
+          opacity="0.9"
+        />
+        {/* Iconic blindfold silhouette behind hand */}
+        <path
+          d="M14 34 Q42 36 70 33 Q98 36 126 32 L114 70 Q94 74 70 72 Q46 74 26 68 Z"
+          fill="#0F172A"
+          stroke="#F8FAFC"
+          strokeWidth="3.5"
           strokeLinejoin="round"
         />
-        {/* Face */}
-        <circle cx="60" cy="66" r="26" fill="#FDE6D8" stroke="#1E1B4B" strokeWidth="3" />
-        {/* Iconic black blindfold */}
-        <rect x="33" y="53" width="54" height="16" rx="6" fill="#0F172A" stroke="#38BDF8" strokeWidth="2" />
-        {/* Six eyes cyan glow hint */}
-        <circle cx="48" cy="61" r="3.5" fill="#38BDF8" opacity="0.95" />
-        <circle cx="72" cy="61" r="3.5" fill="#38BDF8" opacity="0.95" />
-        {/* Smirk */}
-        <path d="M52 78 Q60 84 69 77" stroke="#1E1B4B" strokeWidth="2.8" strokeLinecap="round" />
-        {/* Infinity symbol */}
-        <text x="60" y="108" textAnchor="middle" fill="#38BDF8" fontSize="22" fontWeight="800">
-          ∞
-        </text>
-        <defs>
-          <radialGradient id="gojoGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#A855F7" />
-            <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
-          </radialGradient>
-        </defs>
+        {/* Blindfold fold lines */}
+        <path
+          d="M24 46 Q42 48 54 52 M26 60 Q40 60 52 63 M112 44 Q98 48 84 54 M106 58 Q96 60 86 62"
+          stroke="#38BDF8"
+          strokeWidth="2.8"
+          strokeLinecap="round"
+          opacity="0.9"
+        />
+        {/* Unlimited Void crossed-finger hand sign in foreground */}
+        {/* Wrist & palm */}
+        <path
+          d="M56 116 L54 78 Q50 62 56 50 L62 38 Q66 32 71 38 L71 62"
+          fill="#0F172A"
+          stroke="#F8FAFC"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Main index finger pointing up */}
+        <path
+          d="M62 66 L62 38 Q62 32 67 32 Q72 32 72 38 L72 64"
+          fill="#0F172A"
+          stroke="#F8FAFC"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Middle finger crossed behind index */}
+        <path
+          d="M72 42 Q78 40 78 48 Q78 53 72 54"
+          fill="#0F172A"
+          stroke="#F8FAFC"
+          strokeWidth="3.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Curled ring/pinky knuckles & thumb */}
+        <path
+          d="M72 62 Q86 60 88 68 Q90 76 82 78 Q88 83 84 91 Q80 98 70 96 L68 116"
+          fill="#0F172A"
+          stroke="#F8FAFC"
+          strokeWidth="4.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Thumb wrapping across palm */}
+        <path
+          d="M58 84 Q70 80 78 86 M64 98 Q74 96 78 90"
+          stroke="#F8FAFC"
+          strokeWidth="3.6"
+          strokeLinecap="round"
+        />
       </svg>
     );
   }
 
   if (theme === 'ferrari') {
     return (
-      <svg viewBox="0 0 120 120" className={className} fill="none">
-        {/* Racing helmet */}
-        <circle cx="60" cy="62" r="36" fill="#DC2626" stroke="#FACC15" strokeWidth="3.5" />
-        {/* Racing stripe */}
-        <path d="M54 27 L66 27 L64 48 L56 48 Z" fill="#FACC15" />
-        {/* Visor */}
+      <svg viewBox="0 0 140 120" className={className} fill="none">
+        {/* Minimalistic Charles Leclerc #16 Ferrari Helmet (3/4 profile, transparent bg) */}
+        <defs>
+          <linearGradient id="clVisor" x1="0%" y1="0%" x2="100%" y2="50%">
+            <stop offset="0%" stopColor="#FACC15" />
+            <stop offset="35%" stopColor="#B91C1C" />
+            <stop offset="70%" stopColor="#1E1B4B" />
+            <stop offset="100%" stopColor="#F59E0B" />
+          </linearGradient>
+          <clipPath id="helmetShell">
+            <path d="M22 66 C22 30 46 14 78 16 C104 18 118 32 122 54 L120 82 C112 96 92 104 66 105 C38 106 20 96 18 82 C17 76 19 71 22 66 Z" />
+          </clipPath>
+        </defs>
+
+        {/* Helmet Base Shell (Ferrari Red) */}
+        <g clipPath="url(#helmetShell)">
+          <rect x="10" y="10" width="120" height="100" fill="#DC2626" />
+          {/* Top crisp white Monaco stripe */}
+          <path d="M38 14 L54 14 L42 36 L30 34 Z" fill="#FFFFFF" opacity="0.95" />
+          {/* Angular white racing stripe along upper side */}
+          <path
+            d="M66 56 L78 40 L124 28 L124 34 L82 46 L72 58 Z"
+            fill="#FFFFFF"
+          />
+          {/* Bold white lower jaw / chin Monaco split */}
+          <path
+            d="M14 72 L76 74 L124 64 L124 108 L14 108 Z"
+            fill="#FFFFFF"
+          />
+          {/* Minimalist red geometric speed accent on chin */}
+          <path
+            d="M52 104 L62 84 L96 84 L86 104 Z"
+            fill="#DC2626"
+          />
+          <path
+            d="M46 104 L55 82 L59 82 L50 104 Z"
+            fill="#DC2626"
+          />
+          {/* Bottom dark rubber trim */}
+          <path d="M16 98 Q66 108 118 92 L120 108 L16 108 Z" fill="#18181B" />
+        </g>
+
+        {/* Crisp outer shell outline */}
         <path
-          d="M32 56 Q60 48 88 56 Q90 73 60 76 Q30 73 32 56Z"
-          fill="#111114"
-          stroke="#F8FAFC"
-          strokeWidth="2.5"
+          d="M22 66 C22 30 46 14 78 16 C104 18 118 32 122 54 L120 82 C112 96 92 104 66 105 C38 106 20 96 18 82 C17 76 19 71 22 66 Z"
+          stroke="#18181B"
+          strokeWidth="2.8"
+          strokeLinejoin="round"
         />
-        {/* Visor reflection */}
-        <path d="M40 60 L54 58 L48 68 L38 66 Z" fill="#FACC15" opacity="0.45" />
-        {/* Checkered mini accent */}
-        <rect x="44" y="84" width="8" height="6" fill="#FAFAFA" />
-        <rect x="52" y="84" width="8" height="6" fill="#111114" />
-        <rect x="60" y="84" width="8" height="6" fill="#FAFAFA" />
-        <rect x="68" y="84" width="8" height="6" fill="#111114" />
+
+        {/* Mini yellow Ferrari shield on forehead */}
+        <path
+          d="M35 34 L45 34 L44 44 L40 48 L36 44 Z"
+          fill="#FACC15"
+          stroke="#18181B"
+          strokeWidth="1.4"
+        />
+
+        {/* White top visor strip */}
+        <path
+          d="M22 54 Q50 56 84 53 L82 60 Q48 62 21 60 Z"
+          fill="#FFFFFF"
+          stroke="#18181B"
+          strokeWidth="1.6"
+        />
+
+        {/* Sleek iridescent visor */}
+        <path
+          d="M21 60 Q48 62 82 60 L78 76 Q46 79 20 73 Z"
+          fill="url(#clVisor)"
+          stroke="#18181B"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+
+        {/* Visor hinge pivot */}
+        <circle cx="88" cy="59" r="5" fill="#F59E0B" stroke="#18181B" strokeWidth="2" />
+        <circle cx="88" cy="59" r="2" fill="#DC2626" />
+
+        {/* Bold minimalist #16 on the side */}
+        <text
+          x="105"
+          y="71"
+          textAnchor="middle"
+          fill="#FFFFFF"
+          stroke="#18181B"
+          strokeWidth="3"
+          paintOrder="stroke"
+          fontSize="18"
+          fontWeight="900"
+          fontStyle="italic"
+        >
+          16
+        </text>
       </svg>
     );
   }

@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.6.1';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.6.1',
+    date: '23 Dec 2026',
+    highlights: [
+      'New Gojo ∞ theme emblem: crisp transparent Unlimited Void hand sign + blindfold diamond!',
+      'New Scuderia F1 theme icon: minimalist Charles Leclerc #16 Ferrari helmet',
+    ],
+  },
   {
     version: '0.6.0',
     date: '23 Dec 2026',
