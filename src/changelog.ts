@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.1';
+export const APP_VERSION = '0.9.2';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,13 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.9.2',
+    date: '23 Dec 2026',
+    highlights: [
+      'Fixed native Android Google Sign-In Credential Manager call (works immediately via OTA!)',
+    ],
+  },
   {
     version: '0.9.1',
     date: '23 Dec 2026',

@@ -303,12 +303,10 @@ export function useCloudSync(
           },
         });
 
-        // Sign in first with basic profile/email scopes (cleanest for Android Credential Manager)
+        // Default Credential Manager sign-in (no extra scopes needed, works natively without MainActivity patch!)
         const res = await SocialLogin.login({
           provider: 'google',
-          options: {
-            scopes: ['email', 'profile'],
-          },
+          options: {},
         });
 
         const result: any = res?.result;
@@ -330,30 +328,6 @@ export function useCloudSync(
           token: idToken,
         });
         if (error) throw error;
-
-        // Optionally request Calendar & Drive scopes after sign-in succeeds
-        try {
-          const scopeRes = await SocialLogin.login({
-            provider: 'google',
-            options: {
-              scopes: [
-                'email',
-                'profile',
-                'https://www.googleapis.com/auth/calendar.events',
-                'https://www.googleapis.com/auth/drive.file',
-              ],
-            },
-          });
-          const sResult: any = scopeRes?.result;
-          const sToken: string | undefined =
-            sResult?.accessToken?.token || sResult?.accessToken;
-          if (sToken) {
-            saveGoogleToken(sToken);
-            setHasGoogleToken(true);
-          }
-        } catch {
-          // Non-blocking: user is already signed in to Supabase!
-        }
         return;
       } catch (err: any) {
         setSyncStatus('error');
