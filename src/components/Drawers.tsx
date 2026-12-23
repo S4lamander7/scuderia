@@ -708,6 +708,11 @@ export const SettingsDrawer: React.FC<{
                 <LogIn className="w-4 h-4" />
                 Sign in with Google
               </button>
+              {cloud.syncError && (
+                <p className="text-[11px] font-semibold text-red-500 break-words">
+                  {cloud.syncError}
+                </p>
+              )}
             </div>
           ) : (
             <div className="space-y-3">

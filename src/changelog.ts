@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.0';
+export const APP_VERSION = '0.9.1';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.9.1',
+    date: '23 Dec 2026',
+    highlights: [
+      'Improved native Android Google Sign-In flow (separates base sign-in from Calendar/Drive scopes)',
+      'Displays exact sign-in error details in Settings if anything fails',
+    ],
+  },
   {
     version: '0.9.0',
     date: '23 Dec 2026',
