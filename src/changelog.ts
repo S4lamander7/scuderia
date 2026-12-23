@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.4.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,15 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '0.4.0',
+    date: '23 Dec 2026',
+    highlights: [
+      'Phase 2 Kitchen launch: Recipes book (Family Meal & Toddler Meal) with search & 1-tap Send to Restock!',
+      'Weekly Meal Planner (Breakfast, Lunch, Snack, Dinner) with weekly ingredient counter + Send to Restock',
+      '"What to eat?" Dinner Spinner to randomly pick tonight\'s meal from saved recipes',
+    ],
+  },
   {
     version: '0.3.0',
     date: '23 Dec 2026',

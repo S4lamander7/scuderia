@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { ChatDrawer, KidsDrawer, SettingsDrawer } from './components/Drawers';
 import { ExpensesDrawer } from './components/ExpensesDrawer';
+import { MealPlannerDrawer } from './components/MealPlannerDrawer';
+import { RecipesDrawer } from './components/RecipesDrawer';
 import { useCloudSync } from './hooks/useCloudSync';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -32,6 +34,9 @@ export default function App() {
   const [showChat, setShowChat] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showExpenses, setShowExpenses] = useState(false);
+  const [showMealPlanner, setShowMealPlanner] = useState(false);
+  const [showRecipes, setShowRecipes] = useState(false);
+  const [initialRecipeId, setInitialRecipeId] = useState<string | null>(null);
 
   const [systemDark, setSystemDark] = useState(() =>
     typeof window !== 'undefined'
@@ -142,6 +147,11 @@ export default function App() {
             onOpenKids={() => setShowKids(true)}
             onOpenChat={() => setShowChat(true)}
             onOpenSettings={() => setShowSettings(true)}
+            onOpenMealPlanner={() => setShowMealPlanner(true)}
+            onOpenRecipes={() => {
+              setInitialRecipeId(null);
+              setShowRecipes(true);
+            }}
           />
         )}
 
@@ -171,6 +181,36 @@ export default function App() {
             onClose={() => setShowExpenses(false)}
             onAddExpense={store.addExpense}
             onDeleteExpense={store.deleteExpense}
+          />
+        )}
+
+        {showMealPlanner && (
+          <MealPlannerDrawer
+            data={data}
+            onClose={() => setShowMealPlanner(false)}
+            onSetPlannedMeal={store.setPlannedMeal}
+            onSendToRestock={(ings) => store.addIngredientsToRestock(ings, 'Kitchen')}
+            onOpenRecipe={(recId) => {
+              setShowMealPlanner(false);
+              setInitialRecipeId(recId);
+              setShowRecipes(true);
+            }}
+          />
+        )}
+
+        {showRecipes && (
+          <RecipesDrawer
+            data={data}
+            initialRecipeId={initialRecipeId}
+            onClose={() => {
+              setShowRecipes(false);
+              setInitialRecipeId(null);
+            }}
+            onAddRecipe={store.addRecipe}
+            onDeleteRecipe={store.deleteRecipe}
+            onSendIngredientsToRestock={(ings, cat) =>
+              store.addIngredientsToRestock(ings, cat)
+            }
           />
         )}
 

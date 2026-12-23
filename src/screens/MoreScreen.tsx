@@ -22,6 +22,8 @@ interface MoreScreenProps {
   onOpenKids: () => void;
   onOpenChat: () => void;
   onOpenSettings: () => void;
+  onOpenMealPlanner: () => void;
+  onOpenRecipes: () => void;
 }
 
 interface ModuleTile {
@@ -42,6 +44,8 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({
   onOpenKids,
   onOpenChat,
   onOpenSettings,
+  onOpenMealPlanner,
+  onOpenRecipes,
 }) => {
   const [previewMsg, setPreviewMsg] = useState<string | null>(null);
 
@@ -103,16 +107,18 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({
       iconBg: 'rgba(16, 185, 129, 0.14)',
       iconColor: '#10b981',
       Icon: UtensilsCrossed,
-      badge: 'Phase 2',
+      badge: 'Active',
+      action: onOpenMealPlanner,
     },
     {
       id: 'recipes',
       title: 'Recipes',
-      desc: 'Family meals & toddler food',
+      desc: `${data.recipes.length} family & toddler recipes`,
       iconBg: 'rgba(234, 88, 12, 0.14)',
       iconColor: '#ea580c',
       Icon: ChefHat,
-      badge: 'Phase 2',
+      badge: 'Active',
+      action: onOpenRecipes,
     },
     {
       id: 'savings',

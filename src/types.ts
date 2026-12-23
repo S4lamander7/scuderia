@@ -148,6 +148,26 @@ export interface HouseholdProfile {
   kidsEnabled: boolean;
 }
 
+export type RecipeAudience = 'family' | 'toddler';
+
+export interface RecipeItem {
+  id: string;
+  title: string;
+  audience: RecipeAudience;
+  cookTime?: string;
+  ingredients: string[];
+  steps?: string;
+}
+
+export type MealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
+
+export interface PlannedMeal {
+  recipeId?: string;
+  customTitle: string;
+}
+
+export type DayMealPlan = Partial<Record<MealSlot, PlannedMeal>>;
+
 export interface HouseholdData {
   profile: HouseholdProfile;
   theme: ThemeId;
@@ -158,6 +178,8 @@ export interface HouseholdData {
   restock: RestockItem[];
   events: CalendarEvent[];
   members: FamilyMember[];
+  recipes: RecipeItem[];
+  mealPlan: Record<string, DayMealPlan>; // key: YYYY-MM-DD
   messages: PartnerMessage[];
   moods: MoodState;
 }

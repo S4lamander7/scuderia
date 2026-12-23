@@ -8,7 +8,10 @@ import {
   HouseholdData,
   HouseholdProfile,
   MedLogEntry,
+  MealSlot,
   PartnerRole,
+  PlannedMeal,
+  RecipeItem,
   RestockItem,
   TaskItem,
   ThemeId,
@@ -250,6 +253,89 @@ export const createInitialData = (): HouseholdData => ({
       ],
     },
   ],
+  recipes: [
+    {
+      id: 'rec1',
+      title: 'Mee Wantan Kicap',
+      audience: 'family',
+      cookTime: '15-20 min',
+      ingredients: [
+        'Mee wantan',
+        'Kicap manis',
+        'Kicap cair',
+        'Sos tiram',
+        'Bawang putih',
+        'Minyak bijan',
+        'Isi ayam',
+        'Sawi',
+      ],
+      steps: 'Blanch mee wantan & sawi. Toss with kicap manis, kicap cair, oyster sauce, garlic oil & sesame oil. Top with shredded chicken.',
+    },
+    {
+      id: 'rec2',
+      title: 'Crab Rangoon Popia',
+      audience: 'family',
+      cookTime: '20 min',
+      ingredients: [
+        'Kulit popia',
+        'Arla Cream Cheese',
+        'Crab stick',
+        'Daun bawang',
+        'Bawang putih',
+        'Black pepper',
+      ],
+      steps: 'Mix softened cream cheese, chopped crab sticks, spring onion & pepper. Wrap in popia skin and air-fry at 180°C for 10 mins.',
+    },
+    {
+      id: 'rec3',
+      title: 'Ayam Masak Merah',
+      audience: 'family',
+      cookTime: '35 min',
+      ingredients: [
+        'Ayam',
+        'Bawang Holland',
+        'Bawang putih',
+        'Cili kisar',
+        'Sos tomato',
+        'Serai',
+        'Kunyit',
+      ],
+      steps: 'Fry turmeric chicken halfway. Saute aromatics & chili paste until pecah minyak, add tomato sauce & chicken, simmer.',
+    },
+    {
+      id: 'rec4',
+      title: 'Soft Chicken & Carrot Porridge',
+      audience: 'toddler',
+      cookTime: '25 min',
+      ingredients: [
+        'Beras',
+        'Isi ayam cincang',
+        'Lobak merah',
+        'Unsalted butter',
+        'Bawang putih',
+      ],
+      steps: 'Simmer rice, minced chicken & grated carrot until soft and creamy. Finish with a tiny dab of unsalted butter.',
+    },
+    {
+      id: 'rec5',
+      title: 'Banana Oat Pancakes',
+      audience: 'toddler',
+      cookTime: '10 min',
+      ingredients: [
+        'Pisang masak',
+        'Rolled oats',
+        'Telur Gred A',
+        'Fresh Full Cream Milk',
+      ],
+      steps: 'Mash banana, mix with egg, oats & splash of milk. Pan-fry small toddler-sized rounds on low heat.',
+    },
+  ],
+  mealPlan: {
+    [todayStr()]: {
+      breakfast: { recipeId: 'rec5', customTitle: 'Banana Oat Pancakes' },
+      lunch: { recipeId: 'rec1', customTitle: 'Mee Wantan Kicap' },
+    },
+  },
   messages: [
     {
       id: 'msg1',
@@ -271,7 +357,13 @@ export function useHouseholdStore() {
       if (raw) {
         const parsed = JSON.parse(raw) as HouseholdData;
         if (parsed && parsed.profile && parsed.tasks && parsed.members) {
-          return parsed;
+          const defaults = createInitialData();
+          return {
+            ...defaults,
+            ...parsed,
+            recipes: parsed.recipes || defaults.recipes,
+            mealPlan: parsed.mealPlan || defaults.mealPlan,
+          };
         }
       }
     } catch {
@@ -512,6 +604,65 @@ export function useHouseholdStore() {
     });
   };
 
+  const addRecipe = (recipe: Omit<RecipeItem, 'id'>) =>
+    setData((prev) => ({
+      ...prev,
+      recipes: [{ ...recipe, id: `rec_${Date.now()}` }, ...prev.recipes],
+    }));
+
+  const deleteRecipe = (id: string) =>
+    setData((prev) => ({
+      ...prev,
+      recipes: prev.recipes.filter((r) => r.id !== id),
+    }));
+
+  const setPlannedMeal = (
+    dateIso: string,
+    slot: MealSlot,
+    meal: PlannedMeal | null
+  ) =>
+    setData((prev) => {
+      const day = { ...(prev.mealPlan[dateIso] || {}) };
+      if (!meal) {
+        delete day[slot];
+      } else {
+        day[slot] = meal;
+      }
+      return {
+        ...prev,
+        mealPlan: { ...prev.mealPlan, [dateIso]: day },
+      };
+    });
+
+  const addIngredientsToRestock = (
+    ingredients: string[],
+    category: RestockItem['category'] = 'Kitchen'
+  ): number => {
+    let addedCount = 0;
+    setData((prev) => {
+      const existingNames = new Set(
+        prev.restock.filter((r) => !r.checked).map((r) => r.name.toLowerCase())
+      );
+      const newItems: RestockItem[] = [];
+      for (const raw of ingredients) {
+        const clean = raw.trim();
+        if (!clean || existingNames.has(clean.toLowerCase())) continue;
+        existingNames.add(clean.toLowerCase());
+        newItems.push({
+          id: `r_${Date.now()}_${newItems.length}`,
+          name: clean,
+          category,
+          qty: '1',
+          checked: false,
+        });
+      }
+      addedCount = newItems.length;
+      if (newItems.length === 0) return prev;
+      return { ...prev, restock: [...newItems, ...prev.restock] };
+    });
+    return addedCount;
+  };
+
   const resetDemoData = () => {
     setData(createInitialData());
   };
@@ -543,6 +694,10 @@ export function useHouseholdStore() {
     updateMember,
     deleteMember,
     addMedLog,
+    addRecipe,
+    deleteRecipe,
+    setPlannedMeal,
+    addIngredientsToRestock,
     applyRemoteSharedData,
     mergeGoogleEvents,
     resetDemoData,
