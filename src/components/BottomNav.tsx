@@ -4,6 +4,7 @@ import { TabId } from '../types';
 
 interface BottomNavProps {
   activeTab: TabId;
+  swipeOffset?: number;
   onSelect: (tab: TabId) => void;
   restockCount: number;
 }
@@ -18,28 +19,51 @@ const ITEMS: { id: TabId; label: string; Icon: React.FC<{ className?: string }> 
 
 export const BottomNav: React.FC<BottomNavProps> = ({
   activeTab,
+  swipeOffset = 0,
   onSelect,
   restockCount,
 }) => {
+  const activeIdx = Math.max(
+    0,
+    ITEMS.findIndex((i) => i.id === activeTab)
+  );
+  const clampedPos = Math.max(
+    0,
+    Math.min(ITEMS.length - 1, activeIdx + swipeOffset)
+  );
+
   return (
     <div className="fixed left-0 right-0 z-40 flex justify-center px-4 pointer-events-none safe-bottom-nav">
       <nav
-        className="pointer-events-auto w-full max-w-md rounded-[28px] px-2 py-2 flex items-center justify-between backdrop-blur-md"
+        className="pointer-events-auto relative w-full max-w-md rounded-[28px] p-2 flex items-center justify-between backdrop-blur-md"
         style={{
           backgroundColor: 'var(--nav-bg)',
           border: '1px solid var(--border)',
           boxShadow: '0 14px 36px -8px rgba(0,0,0,0.18)',
         }}
       >
+        {/* Sliding pill indicator that follows your finger swipe like Apex ∞! */}
+        <div
+          className="absolute top-2 bottom-2 left-2 rounded-[22px] pointer-events-none"
+          style={{
+            width: `calc((100% - 16px) / ${ITEMS.length})`,
+            backgroundColor: 'var(--primary-soft)',
+            transform: `translateX(${clampedPos * 100}%)`,
+            transition:
+              swipeOffset === 0
+                ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)'
+                : 'none',
+          }}
+        />
+
         {ITEMS.map(({ id, label, Icon }) => {
           const active = activeTab === id;
           return (
             <button
               key={id}
               onClick={() => onSelect(id)}
-              className="relative flex-1 flex flex-col items-center justify-center py-2 px-1 rounded-[22px] transition-all duration-200 active:scale-95"
+              className="relative z-10 flex-1 flex flex-col items-center justify-center py-2 px-1 rounded-[22px] transition-colors duration-200 active:scale-95"
               style={{
-                backgroundColor: active ? 'var(--primary-soft)' : 'transparent',
                 color: active ? 'var(--primary)' : 'var(--text-muted)',
               }}
             >

@@ -138,14 +138,18 @@ export default function App() {
     }
   }, [data.activities, data.profile.activeUser]);
 
+  const [fcmReady, setFcmReady] = useState(false);
   const fcmTokenRef = useRef<string>('');
+  const saveFcmTokenRef = useRef(cloud.saveFcmToken);
+  saveFcmTokenRef.current = cloud.saveFcmToken;
 
   // Register FCM Push token + deep-link to Chat / Calendar / Tasks / Restock when tapping any Android notification!
   useEffect(() => {
     return initNativePush(
       (token) => {
         fcmTokenRef.current = token;
-        cloud.saveFcmToken(token);
+        setFcmReady(true);
+        saveFcmTokenRef.current(token);
       },
       (type) => {
         jumpToActivity(type);
@@ -153,7 +157,7 @@ export default function App() {
     );
   }, []);
 
-  // Re-save FCM token once user & householdId finish loading
+  // Re-save FCM token once user & householdId finish loading (or after joining a household)
   useEffect(() => {
     if (cloud.user && cloud.householdId && fcmTokenRef.current) {
       cloud.saveFcmToken(fcmTokenRef.current);
@@ -286,6 +290,99 @@ export default function App() {
     if (meta) meta.setAttribute('content', palette.metaThemeColor);
   }, [data.theme, resolvedDark]);
 
+  // Android Back Gesture: close open drawers first, then return to Home (never exit app abruptly!)
+  const hasAnyDrawerOpen =
+    showChat ||
+    showKids ||
+    showSettings ||
+    showExpenses ||
+    showMealPlanner ||
+    showRecipes ||
+    showMemories ||
+    showNotifications;
+
+  useEffect(() => {
+    if (hasAnyDrawerOpen) {
+      window.history.pushState({ scuderiaDrawer: true }, '');
+    }
+  }, [hasAnyDrawerOpen]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (showChat) setShowChat(false);
+      else if (showNotifications) setShowNotifications(false);
+      else if (showKids) setShowKids(false);
+      else if (showExpenses) setShowExpenses(false);
+      else if (showMealPlanner) setShowMealPlanner(false);
+      else if (showRecipes) setShowRecipes(false);
+      else if (showMemories) setShowMemories(false);
+      else if (showSettings) setShowSettings(false);
+      else if (activeTab !== 'home') setActiveTab('home');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [
+    showChat,
+    showNotifications,
+    showKids,
+    showExpenses,
+    showMealPlanner,
+    showRecipes,
+    showMemories,
+    showSettings,
+    activeTab,
+  ]);
+
+  // Apex ∞-style horizontal swipe between tabs with live pill tracking!
+  const TAB_ORDER: TabId[] = ['home', 'tasks', 'calendar', 'restock', 'more'];
+  const activeTabIndex = TAB_ORDER.indexOf(activeTab);
+  const [swipeProgress, setSwipeProgress] = useState(0); // -1..1 fractional tab offset while dragging
+  const touchStartRef = useRef<{ x: number; y: number; locked: 'h' | 'v' | null } | null>(null);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (hasAnyDrawerOpen || showOnboarding) return;
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY, locked: null };
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const st = touchStartRef.current;
+    if (!st || hasAnyDrawerOpen || showOnboarding) return;
+    const t = e.touches[0];
+    const dx = t.clientX - st.x;
+    const dy = t.clientY - st.y;
+    if (!st.locked) {
+      if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
+        st.locked = Math.abs(dx) > Math.abs(dy) * 1.25 ? 'h' : 'v';
+      }
+      return;
+    }
+    if (st.locked !== 'h') return;
+    const width = window.innerWidth || 360;
+    let frac = -dx / (width * 0.65);
+    // Clamp at edges
+    if (activeTabIndex === 0 && frac < 0) frac *= 0.25;
+    if (activeTabIndex === TAB_ORDER.length - 1 && frac > 0) frac *= 0.25;
+    setSwipeProgress(Math.max(-1, Math.min(1, frac)));
+  };
+
+  const handleTouchEnd = () => {
+    const st = touchStartRef.current;
+    touchStartRef.current = null;
+    if (st?.locked === 'h') {
+      if (swipeProgress > 0.28 && activeTabIndex < TAB_ORDER.length - 1) {
+        const nextTab = TAB_ORDER[activeTabIndex + 1];
+        if (nextTab === 'tasks') setTasksMode('tasks');
+        setActiveTab(nextTab);
+      } else if (swipeProgress < -0.28 && activeTabIndex > 0) {
+        const prevTab = TAB_ORDER[activeTabIndex - 1];
+        if (prevTab === 'tasks') setTasksMode('tasks');
+        setActiveTab(prevTab);
+      }
+    }
+    setSwipeProgress(0);
+  };
+
   const uncheckedRestockCount = data.restock.filter((r) => !r.checked).length;
 
   const handleOpenBills = () => {
@@ -298,7 +395,12 @@ export default function App() {
       className="min-h-screen w-full flex justify-center"
       style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
     >
-      <main className="w-full max-w-md min-h-screen relative">
+      <main
+        className="w-full max-w-md min-h-screen relative overflow-x-hidden"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
         {/* Minimalist Live Partner Notification Toast */}
         {liveToast && (
           <div
@@ -492,6 +594,7 @@ export default function App() {
 
         <BottomNav
           activeTab={activeTab}
+          swipeOffset={swipeProgress}
           onSelect={(tab) => {
             if (tab === 'tasks') setTasksMode('tasks');
             setActiveTab(tab);
@@ -562,6 +665,7 @@ export default function App() {
           <NotificationsDrawer
             data={data}
             dismissedIds={dismissedNotifIds}
+            fcmReady={fcmReady}
             onDismiss={dismissNotification}
             onClearAll={clearAllNotifications}
             onClose={() => setShowNotifications(false)}

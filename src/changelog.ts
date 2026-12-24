@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.2.2';
+export const APP_VERSION = '1.2.3';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,16 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.2.3',
+    date: '24 Dec 2026',
+    highlights: [
+      'Fixed FCM push token registration stale-closure bug so locked-screen Android push tokens save reliably to Supabase!',
+      'Apex ∞-style swipeable tabs with live sliding bottom pill indicator that follows your finger',
+      'Android Back gesture now closes Chat & drawers cleanly instead of exiting the app',
+      'Notifications tab only shows partner updates (never your own chats) with a sleek inline Clear all link',
+    ],
+  },
   {
     version: '1.2.2',
     date: '24 Dec 2026',

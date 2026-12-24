@@ -20,6 +20,7 @@ import { ActivityNotification, ActivityType, HouseholdData } from '../types';
 interface NotificationsDrawerProps {
   data: HouseholdData;
   dismissedIds: Set<string>;
+  fcmReady?: boolean;
   onDismiss: (id: string) => void;
   onClearAll: () => void;
   onClose: () => void;
@@ -62,6 +63,7 @@ function renderIcon(type: ActivityType) {
 export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
   data,
   dismissedIds,
+  fcmReady = false,
   onDismiss,
   onClearAll,
   onClose,
@@ -84,8 +86,9 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
     }
   };
 
+  // Only show partner's updates (never clutter with your own messages/edits!)
   const activities: ActivityNotification[] = (data.activities || []).filter(
-    (a) => !dismissedIds.has(a.id)
+    (a) => a.actor !== data.profile.activeUser && !dismissedIds.has(a.id)
   );
 
   return (
@@ -112,31 +115,19 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
             <div>
               <h3 className="text-lg font-extrabold">Updates & Alerts</h3>
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Live feed of everything you & your partner update
+                {fcmReady
+                  ? 'Background push active ✓'
+                  : 'Updates from your partner'}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
-            {activities.length > 0 && (
-              <button
-                onClick={onClearAll}
-                className="px-3 py-1.5 rounded-full text-xs font-bold transition active:scale-95"
-                style={{
-                  backgroundColor: 'var(--primary-soft)',
-                  color: 'var(--primary)',
-                }}
-              >
-                Clear all
-              </button>
-            )}
-            <button
-              onClick={onClose}
-              className="p-2 rounded-full"
-              style={{ backgroundColor: 'var(--surface-soft)' }}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-full"
+            style={{ backgroundColor: 'var(--surface-soft)' }}
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Enable Device Notifications Banner */}
@@ -170,6 +161,18 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
           </div>
         ) : (
           <div className="space-y-2">
+            <div className="flex items-center justify-between px-1 pb-0.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                {activities.length} unread update{activities.length === 1 ? '' : 's'}
+              </span>
+              <button
+                onClick={onClearAll}
+                className="text-xs font-bold transition active:scale-95"
+                style={{ color: 'var(--primary)' }}
+              >
+                Clear all
+              </button>
+            </div>
             {activities.map((act) => (
               <div
                 key={act.id}
