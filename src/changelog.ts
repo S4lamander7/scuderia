@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.1';
+export const APP_VERSION = '1.3.2';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,15 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.3.2',
+    date: '24 Dec 2026',
+    highlights: [
+      'Fixed 2-phone sync race bug across Calendar, Tasks, Bills, Expenses, Restock, Memories, Recipes & Meal Planner (canonical key sorting prevents Postgres jsonb phantom overwrites!)',
+      'Added native Android app-resume sync, tab-switch refresh & faster 5-second live sync so partner events and chores appear immediately after tapping a notification',
+      'Snappier TikTok-style in-app notification banner: auto-dismisses cleanly in 1.8 seconds (and still swipeable!)',
+    ],
+  },
   {
     version: '1.3.1',
     date: '24 Dec 2026',

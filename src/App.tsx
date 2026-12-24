@@ -236,7 +236,6 @@ export default function App() {
       }
       setToastOffset({ x: 0, y: 0 });
       setLiveToast(newest);
-      const timer = setTimeout(() => setLiveToast(null), 5000);
       // TikTok-style: only show sleek in-app toast while inside Scuderia; native Android notifications fire only when app is closed/backgrounded!
       if (document.visibilityState !== 'visible') {
         fireDeviceNotification(
@@ -246,9 +245,22 @@ export default function App() {
           newest.id
         );
       }
-      return () => clearTimeout(timer);
     }
   }, [data.activities, data.profile.activeUser, showChat, dismissNotification]);
+
+  // Auto-dismiss TikTok-style in-app toast cleanly after 1.8s (pauses while user is swiping it)
+  useEffect(() => {
+    if (!liveToast || toastDragging) return;
+    const timer = setTimeout(() => setLiveToast(null), 1800);
+    return () => clearTimeout(timer);
+  }, [liveToast, toastDragging]);
+
+  // Silently refresh cloud data whenever switching tabs so Calendar, Tasks & Restock are always 100% up to date!
+  useEffect(() => {
+    if (cloud.user && cloud.householdId) {
+      cloud.syncNow();
+    }
+  }, [activeTab, cloud.user, cloud.householdId, cloud.syncNow]);
 
   const [fcmReady, setFcmReady] = useState(false);
   const fcmTokenRef = useRef<string>('');

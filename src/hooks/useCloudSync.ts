@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { SocialLogin } from '@capgo/capacitor-social-login';
 import { User } from '@supabase/supabase-js';
@@ -68,6 +69,20 @@ function generateInviteCode() {
     out += chars[Math.floor(Math.random() * chars.length)];
   }
   return out;
+}
+
+function stableStringify(val: any): string {
+  if (val === null || val === undefined) return String(val);
+  if (typeof val !== 'object') return JSON.stringify(val);
+  if (Array.isArray(val)) {
+    return `[${val.map((item) => stableStringify(item)).join(',')}]`;
+  }
+  const keys = Object.keys(val)
+    .filter((k) => val[k] !== undefined)
+    .sort();
+  return `{${keys
+    .map((k) => `${JSON.stringify(k)}:${stableStringify(val[k])}`)
+    .join(',')}}`;
 }
 
 function extractSharedPayload(data: HouseholdData) {
@@ -190,11 +205,27 @@ export function useCloudSync(
   const [hasGoogleToken, setHasGoogleToken] = useState(() => !!getGoogleToken());
 
   const isApplyingRemoteRef = useRef(false);
+  const hasHydratedRef = useRef(false);
   const lastPushedJsonRef = useRef<string>('');
   const lastSyncedObjRef = useRef<Record<string, any> | null>(null);
   const lastPushedActivityIdRef = useRef<string>(data.activities?.[0]?.id || '');
   const dataRef = useRef(data);
   dataRef.current = data;
+
+  const applyRemoteSnapshot = useCallback(
+    (remote: Record<string, any>) => {
+      const normalized = stableStringify(remote);
+      isApplyingRemoteRef.current = true;
+      lastSyncedObjRef.current = remote;
+      lastPushedJsonRef.current = normalized;
+      hasHydratedRef.current = true;
+      onRemoteData(remote as Partial<HouseholdData>);
+      setTimeout(() => {
+        isApplyingRemoteRef.current = false;
+      }, 450);
+    },
+    [onRemoteData]
+  );
 
   const loadOrCreateHousehold = useCallback(
     async (authUser: User) => {
@@ -224,12 +255,9 @@ export function useCloudSync(
               setHouseholdId(hh.id);
               setInviteCode(hh.invite_code);
               if (hh.data && Object.keys(hh.data).length > 0) {
-                isApplyingRemoteRef.current = true;
-                lastPushedJsonRef.current = JSON.stringify(hh.data);
-                onRemoteData(hh.data as Partial<HouseholdData>);
-                setTimeout(() => {
-                  isApplyingRemoteRef.current = false;
-                }, 300);
+                applyRemoteSnapshot(hh.data as Record<string, any>);
+              } else {
+                hasHydratedRef.current = true;
               }
               setSyncStatus('synced');
               return;
@@ -264,13 +292,9 @@ export function useCloudSync(
           setInviteCode(hh.invite_code);
 
           if (hh.data && Object.keys(hh.data).length > 0) {
-            isApplyingRemoteRef.current = true;
-            lastSyncedObjRef.current = hh.data as Record<string, any>;
-            lastPushedJsonRef.current = JSON.stringify(hh.data);
-            onRemoteData(hh.data as Partial<HouseholdData>);
-            setTimeout(() => {
-              isApplyingRemoteRef.current = false;
-            }, 300);
+            applyRemoteSnapshot(hh.data as Record<string, any>);
+          } else {
+            hasHydratedRef.current = true;
           }
           setSyncStatus('synced');
           return;
@@ -286,7 +310,7 @@ export function useCloudSync(
         setSyncError(err?.message || 'Cloud sync failed');
       }
     },
-    [onRemoteData]
+    [applyRemoteSnapshot]
   );
 
   // Listen to Supabase Auth session
@@ -321,7 +345,7 @@ export function useCloudSync(
     return () => sub.subscription.unsubscribe();
   }, [loadOrCreateHousehold]);
 
-  // Pull latest household snapshot from Supabase (on resume, focus, or manual Sync Now)
+  // Pull latest household snapshot from Supabase (on resume, focus, tab switch, or manual Sync Now)
   const pullLatestHousehold = useCallback(async () => {
     if (!householdId || !user) return;
     try {
@@ -331,23 +355,17 @@ export function useCloudSync(
         .eq('id', householdId)
         .single();
       if (error || !hh?.data) return;
-      const remoteStr = JSON.stringify(hh.data);
+      const remoteStr = stableStringify(hh.data);
       if (remoteStr === lastPushedJsonRef.current) return;
 
-      isApplyingRemoteRef.current = true;
-      lastSyncedObjRef.current = hh.data as Record<string, any>;
-      lastPushedJsonRef.current = remoteStr;
-      onRemoteData(hh.data as Partial<HouseholdData>);
-      setTimeout(() => {
-        isApplyingRemoteRef.current = false;
-      }, 300);
+      applyRemoteSnapshot(hh.data as Record<string, any>);
       setSyncStatus('synced');
     } catch {
       // ignore transient offline errors
     }
-  }, [householdId, user, onRemoteData]);
+  }, [householdId, user, applyRemoteSnapshot]);
 
-  // Auto-refresh whenever phone wakes up or returns to Scuderia
+  // Auto-refresh whenever phone wakes up, resumes from notification, or stays open (5s fallback if WebSocket sleeps)
   useEffect(() => {
     if (!householdId || !user) return;
     const onVisible = () => {
@@ -358,14 +376,36 @@ export function useCloudSync(
     const onFocus = () => pullLatestHousehold();
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onFocus);
+
+    let capStateHandle: { remove: () => Promise<void> } | null = null;
+    let capResumeHandle: { remove: () => Promise<void> } | null = null;
+    if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('App')) {
+      CapApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) pullLatestHousehold();
+      })
+        .then((h) => {
+          capStateHandle = h;
+        })
+        .catch(() => {});
+      CapApp.addListener('resume', () => {
+        pullLatestHousehold();
+      })
+        .then((h) => {
+          capResumeHandle = h;
+        })
+        .catch(() => {});
+    }
+
     const poll = setInterval(() => {
       if (document.visibilityState === 'visible') {
         pullLatestHousehold();
       }
-    }, 15000);
+    }, 5000);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onFocus);
+      capStateHandle?.remove().catch(() => {});
+      capResumeHandle?.remove().catch(() => {});
       clearInterval(poll);
     };
   }, [householdId, user, pullLatestHousehold]);
@@ -387,16 +427,10 @@ export function useCloudSync(
         (payload) => {
           const remote = (payload.new as any)?.data;
           if (!remote) return;
-          const remoteStr = JSON.stringify(remote);
+          const remoteStr = stableStringify(remote);
           if (remoteStr === lastPushedJsonRef.current) return;
 
-          isApplyingRemoteRef.current = true;
-          lastSyncedObjRef.current = remote as Record<string, any>;
-          lastPushedJsonRef.current = remoteStr;
-          onRemoteData(remote as Partial<HouseholdData>);
-          setTimeout(() => {
-            isApplyingRemoteRef.current = false;
-          }, 300);
+          applyRemoteSnapshot(remote as Record<string, any>);
         }
       )
       .subscribe();
@@ -404,14 +438,21 @@ export function useCloudSync(
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [householdId, onRemoteData]);
+  }, [householdId, applyRemoteSnapshot]);
 
   // Push local edits to Supabase with smart fetch-and-merge (never overwrites partner's chats/items!)
   useEffect(() => {
-    if (!householdId || !user || isApplyingRemoteRef.current) return;
+    if (
+      !householdId ||
+      !user ||
+      !hasHydratedRef.current ||
+      isApplyingRemoteRef.current
+    ) {
+      return;
+    }
 
     const shared = extractSharedPayload(data);
-    const serialized = JSON.stringify(shared);
+    const serialized = stableStringify(shared);
     if (serialized === lastPushedJsonRef.current) return;
 
     const timer = setTimeout(async () => {
@@ -429,7 +470,7 @@ export function useCloudSync(
           remoteData,
           lastSyncedObjRef.current
         );
-        const mergedStr = JSON.stringify(merged);
+        const mergedStr = stableStringify(merged);
         lastSyncedObjRef.current = merged;
         lastPushedJsonRef.current = mergedStr;
 
@@ -471,21 +512,17 @@ export function useCloudSync(
 
         // If merge brought in partner's new chats/items, reflect them immediately on screen!
         if (mergedStr !== serialized) {
-          isApplyingRemoteRef.current = true;
-          onRemoteData(merged as Partial<HouseholdData>);
-          setTimeout(() => {
-            isApplyingRemoteRef.current = false;
-          }, 300);
+          applyRemoteSnapshot(merged);
         }
         setSyncStatus('synced');
       } catch (err: any) {
         setSyncStatus('error');
         setSyncError(err?.message || 'Sync error');
       }
-    }, 500);
+    }, 400);
 
     return () => clearTimeout(timer);
-  }, [data, householdId, user, onRemoteData]);
+  }, [data, householdId, user, applyRemoteSnapshot]);
 
   const signInWithGoogle = async () => {
     setSyncError(null);
@@ -592,7 +629,8 @@ export function useCloudSync(
       if (createErr) throw createErr;
       saveActiveHouseholdId(newId as string);
       lastSyncedObjRef.current = shared as Record<string, any>;
-      lastPushedJsonRef.current = JSON.stringify(shared);
+      lastPushedJsonRef.current = stableStringify(shared);
+      hasHydratedRef.current = true;
       setHouseholdId(newId as string);
       setInviteCode(code);
       setSyncStatus('synced');
@@ -628,12 +666,9 @@ export function useCloudSync(
       setHouseholdId(hh.id);
       setInviteCode(hh.invite_code);
       if (hh.data) {
-        isApplyingRemoteRef.current = true;
-        lastPushedJsonRef.current = JSON.stringify(hh.data);
-        onRemoteData(hh.data as Partial<HouseholdData>);
-        setTimeout(() => {
-          isApplyingRemoteRef.current = false;
-        }, 300);
+        applyRemoteSnapshot(hh.data as Record<string, any>);
+      } else {
+        hasHydratedRef.current = true;
       }
       setSyncStatus('synced');
       return { ok: true };
