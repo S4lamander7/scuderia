@@ -48,11 +48,10 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
   onToggleReminder,
 }) => {
   const now = new Date();
+  const todayIso = toIso(now.getFullYear(), now.getMonth(), now.getDate());
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
-  const [selectedDate, setSelectedDate] = useState(
-    toIso(now.getFullYear(), now.getMonth(), now.getDate())
-  );
+  const [selectedDate, setSelectedDate] = useState(todayIso);
   const [syncingCal, setSyncingCal] = useState(false);
   const [calToast, setCalToast] = useState<string | null>(null);
 
@@ -84,10 +83,45 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
     [data.events]
   );
 
-  const monthPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
-  const visibleEvents = data.events.filter(
-    (e) => e.date === selectedDate || e.date.startsWith(monthPrefix)
+  // Selected day events (sorted by time)
+  const selectedDayEvents = useMemo(
+    () =>
+      data.events
+        .filter((e) => e.date === selectedDate)
+        .sort((a, b) => (a.time || '').localeCompare(b.time || '')),
+    [data.events, selectedDate]
   );
+
+  // Nearest 5 upcoming events after today (excluding ones already shown in Selected Day)
+  const upcomingEvents = useMemo(() => {
+    const selectedIds = new Set(selectedDayEvents.map((e) => e.id));
+    return data.events
+      .filter((e) => e.date >= todayIso && !selectedIds.has(e.id))
+      .sort((a, b) =>
+        `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`)
+      )
+      .slice(0, 5);
+  }, [data.events, todayIso, selectedDayEvents]);
+
+  const formatDayBadge = (iso: string) => {
+    if (iso === todayIso) return 'Today';
+    const d1 = new Date(`${todayIso}T00:00:00`);
+    const d2 = new Date(`${iso}T00:00:00`);
+    const diffDays = Math.round((d2.getTime() - d1.getTime()) / 86400000);
+    if (diffDays === 1) return 'Tomorrow';
+    if (diffDays > 1 && diffDays <= 7) return `In ${diffDays} days`;
+    return d2.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  };
+
+  const selectedDayHeading = (() => {
+    if (selectedDate === todayIso) return "Today's Events";
+    const d = new Date(`${selectedDate}T00:00:00`);
+    return d.toLocaleDateString('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    });
+  })();
 
   const prevMonth = () => {
     if (viewMonth === 0) {
@@ -312,6 +346,7 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
             if (!day) return <div key={idx} />;
             const iso = toIso(viewYear, viewMonth, day);
             const selected = selectedDate === iso;
+            const isToday = iso === todayIso;
             const hasEvent = eventDates.has(iso);
             return (
               <button
@@ -323,9 +358,15 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
                   className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition"
                   style={{
                     backgroundColor: selected
-                      ? 'var(--primary-soft)'
-                      : 'transparent',
-                    color: selected ? 'var(--primary)' : 'var(--text)',
+                      ? 'var(--primary)'
+                      : isToday
+                        ? 'var(--primary-soft)'
+                        : 'transparent',
+                    color: selected
+                      ? 'var(--primary-text)'
+                      : isToday
+                        ? 'var(--primary)'
+                        : 'var(--text)',
                   }}
                 >
                   {day}
@@ -342,17 +383,44 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
         </div>
       </div>
 
-      {/* Event Cards */}
-      <div className="space-y-3">
-        {visibleEvents.length === 0 ? (
-          <div className="card-surface rounded-3xl p-5 text-center">
-            <p className="text-sm font-bold">No events this month</p>
-            <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              Tap + New event to add checkups, outings, or reminders.
+      {/* Selected Day / Today's Events */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-extrabold">{selectedDayHeading}</h2>
+            <span
+              className="text-[11px] font-extrabold px-2 py-0.5 rounded-full"
+              style={{
+                backgroundColor: 'var(--primary-soft)',
+                color: 'var(--primary)',
+              }}
+            >
+              {selectedDayEvents.length}
+            </span>
+          </div>
+          {selectedDate !== todayIso && (
+            <button
+              onClick={() => {
+                setSelectedDate(todayIso);
+                setViewYear(now.getFullYear());
+                setViewMonth(now.getMonth());
+              }}
+              className="text-xs font-bold"
+              style={{ color: 'var(--primary)' }}
+            >
+              Back to Today
+            </button>
+          )}
+        </div>
+
+        {selectedDayEvents.length === 0 ? (
+          <div className="card-surface rounded-3xl p-4 text-center">
+            <p className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+              No events on {selectedDate === todayIso ? 'today' : selectedDate} ✨
             </p>
           </div>
         ) : (
-          visibleEvents.map((ev) => (
+          selectedDayEvents.map((ev) => (
             <div key={ev.id} className="card-surface rounded-[28px] p-4 space-y-3">
               <div className="flex items-start gap-3">
                 <div
@@ -401,6 +469,135 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
 
               <div
                 className="flex items-center justify-between pt-2.5 border-t"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <button
+                  onClick={() => onToggleReminder(ev.id)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold"
+                  style={{
+                    color: ev.reminder ? '#10b981' : 'var(--text-muted)',
+                  }}
+                >
+                  {ev.reminder ? (
+                    <Bell className="w-3.5 h-3.5" />
+                  ) : (
+                    <BellOff className="w-3.5 h-3.5" />
+                  )}
+                  {ev.reminder ? 'Reminder on' : 'Reminder off'}
+                </button>
+
+                {ev.googleEventId ? (
+                  <span
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold"
+                    style={{
+                      backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                      color: '#10b981',
+                    }}
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    Google Synced
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => openGoogleCalendar(ev)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition active:scale-95"
+                    style={{
+                      backgroundColor: 'var(--primary-soft)',
+                      color: 'var(--primary)',
+                    }}
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5" />
+                    + Google Calendar
+                  </button>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Upcoming Events (Next 5 nearest across any month!) */}
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2 px-1">
+          <h2 className="text-sm font-extrabold">Upcoming Events</h2>
+          <span
+            className="text-[11px] font-extrabold px-2 py-0.5 rounded-full"
+            style={{
+              backgroundColor: 'var(--primary-soft)',
+              color: 'var(--primary)',
+            }}
+          >
+            {upcomingEvents.length}
+          </span>
+        </div>
+
+        {upcomingEvents.length === 0 ? (
+          <div className="card-surface rounded-3xl p-4 text-center">
+            <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+              No upcoming events scheduled yet.
+            </p>
+          </div>
+        ) : (
+          upcomingEvents.map((ev) => (
+            <div key={ev.id} className="card-surface rounded-[26px] p-4 space-y-2.5">
+              <div className="flex items-start gap-3">
+                <div
+                  className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--primary-soft)',
+                    color: 'var(--primary)',
+                  }}
+                >
+                  {renderEventIcon(ev.category)}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-sm font-extrabold truncate">{ev.title}</p>
+                    <span
+                      className="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0"
+                      style={{
+                        backgroundColor: 'var(--primary-soft)',
+                        color: 'var(--primary)',
+                      }}
+                    >
+                      {formatDayBadge(ev.date)}
+                    </span>
+                  </div>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                    {ev.date} · {ev.time}
+                  </p>
+                  {ev.location && (
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                      {ev.location}
+                    </p>
+                  )}
+                  {ev.notes && <p className="text-xs mt-1">{ev.notes}</p>}
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => openEditModal(ev)}
+                    className="p-2 rounded-full transition active:scale-90"
+                    style={{
+                      backgroundColor: 'var(--primary-soft)',
+                      color: 'var(--primary)',
+                    }}
+                    aria-label="Edit event"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => onDeleteEvent(ev.id)}
+                    className="p-2 rounded-full opacity-55 hover:opacity-100"
+                    style={{ color: 'var(--text-muted)' }}
+                    aria-label="Delete event"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className="flex items-center justify-between pt-2 border-t"
                 style={{ borderColor: 'var(--border)' }}
               >
                 <button

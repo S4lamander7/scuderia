@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.2';
+export const APP_VERSION = '1.3.3';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,16 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.3.3',
+    date: '24 Dec 2026',
+    highlights: [
+      'Fixed duplicate notifications! Native Android relies solely on Firebase push when closed (zero double local+FCM alerts)',
+      'Auto-clears all Android shade notifications the moment you open Scuderia',
+      'WhatsApp-style grouped notifications inside Updates & Alerts (multiple chats or updates stack cleanly under one card with count badge!)',
+      'Calendar split into Today / Selected Day + Upcoming Events (nearest 5 upcoming events with Tomorrow / In X days pills)',
+    ],
+  },
   {
     version: '1.3.2',
     date: '24 Dec 2026',

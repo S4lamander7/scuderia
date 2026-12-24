@@ -149,6 +149,7 @@ Deno.serve(async (req) => {
                   channel_id: 'scuderia_updates',
                   icon: 'ic_stat_scuderia',
                   sound: 'default',
+                  tag: `scuderia_${activityType || 'chat'}`,
                 },
               },
               data: {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   BellRing,
@@ -23,9 +23,18 @@ interface NotificationsDrawerProps {
   dismissedIds: Set<string>;
   fcmReady?: boolean;
   onDismiss: (id: string) => void;
+  onDismissMany?: (ids: string[]) => void;
   onClearAll: () => void;
   onClose: () => void;
   onJump: (type: ActivityType) => void;
+}
+
+interface GroupedNotification {
+  key: string;
+  type: ActivityType;
+  actorName: string;
+  latest: ActivityNotification;
+  items: ActivityNotification[];
 }
 
 function formatRelTime(iso: string) {
@@ -42,6 +51,23 @@ function formatRelTime(iso: string) {
     day: 'numeric',
     month: 'short',
   });
+}
+
+function groupPluralTitle(type: ActivityType, count: number): string {
+  switch (type) {
+    case 'chat':
+      return `${count} new messages`;
+    case 'event':
+      return `${count} calendar updates`;
+    case 'task':
+      return `${count} task updates`;
+    case 'restock':
+      return `${count} restock items`;
+    case 'expense':
+      return `${count} expenses logged`;
+    case 'memory':
+      return `${count} new memories`;
+  }
 }
 
 function renderIcon(type: ActivityType) {
@@ -61,11 +87,11 @@ function renderIcon(type: ActivityType) {
   }
 }
 
-const SwipeableNotifCard: React.FC<{
-  act: ActivityNotification;
-  onDismiss: (id: string) => void;
+const SwipeableNotifGroupCard: React.FC<{
+  group: GroupedNotification;
+  onDismissGroup: () => void;
   onTap: () => void;
-}> = ({ act, onDismiss, onTap }) => {
+}> = ({ group, onDismissGroup, onTap }) => {
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -105,17 +131,21 @@ const SwipeableNotifCard: React.FC<{
     if (st?.locked === 'h' && Math.abs(dx) > 78) {
       setRemoving(true);
       setDx(dx > 0 ? 340 : -340);
-      setTimeout(() => onDismiss(act.id), 180);
+      setTimeout(() => onDismissGroup(), 180);
     } else {
       setDx(0);
     }
   };
 
   const opacity = removing ? 0 : Math.max(0.25, 1 - Math.abs(dx) / 240);
+  const count = group.items.length;
+  const isStacked = count > 1;
+  const heading = isStacked
+    ? `${group.actorName} · ${groupPluralTitle(group.type, count)}`
+    : `${group.latest.actorName} · ${group.latest.title}`;
 
   return (
     <div className="relative overflow-hidden rounded-2xl">
-      {/* Subtle swipe-away backdrop */}
       {Math.abs(dx) > 6 && (
         <div
           className="absolute inset-0 rounded-2xl flex items-center justify-between px-4 text-xs font-bold"
@@ -154,37 +184,70 @@ const SwipeableNotifCard: React.FC<{
           }}
           className="flex items-start gap-3 flex-1 min-w-0 text-left active:scale-[0.99]"
         >
-          <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-            style={{
-              backgroundColor: 'var(--primary-soft)',
-              color: 'var(--primary)',
-            }}
-          >
-            {renderIcon(act.type)}
+          <div className="relative shrink-0">
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center"
+              style={{
+                backgroundColor: 'var(--primary-soft)',
+                color: 'var(--primary)',
+              }}
+            >
+              {renderIcon(group.type)}
+            </div>
+            {isStacked && (
+              <span
+                className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold flex items-center justify-center"
+                style={{
+                  backgroundColor: 'var(--primary)',
+                  color: 'var(--primary-text)',
+                }}
+              >
+                {count}
+              </span>
+            )}
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-extrabold truncate">
-                {act.actorName} · {act.title}
-              </p>
+              <p className="text-xs font-extrabold truncate">{heading}</p>
               <span
                 className="text-[10px] font-semibold shrink-0"
                 style={{ color: 'var(--text-muted)' }}
               >
-                {formatRelTime(act.createdAt)}
+                {formatRelTime(group.latest.createdAt)}
               </span>
             </div>
-            <p
-              className="text-xs mt-0.5 line-clamp-2"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              {act.detail}
-            </p>
+            {isStacked ? (
+              <div className="mt-1 space-y-0.5">
+                {group.items.slice(0, 3).map((item) => (
+                  <p
+                    key={item.id}
+                    className="text-xs truncate"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    • {item.detail}
+                  </p>
+                ))}
+                {count > 3 && (
+                  <p
+                    className="text-[11px] font-semibold"
+                    style={{ color: 'var(--primary)' }}
+                  >
+                    +{count - 3} more
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p
+                className="text-xs mt-0.5 line-clamp-2"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                {group.latest.detail}
+              </p>
+            )}
           </div>
         </button>
         <button
-          onClick={() => onDismiss(act.id)}
+          onClick={onDismissGroup}
           className="p-1.5 rounded-full opacity-55 hover:opacity-100 shrink-0"
           style={{ color: 'var(--text-muted)' }}
           aria-label="Clear notification"
@@ -201,6 +264,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
   dismissedIds,
   fcmReady = false,
   onDismiss,
+  onDismissMany,
   onClearAll,
   onClose,
   onJump,
@@ -226,6 +290,33 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
   const activities: ActivityNotification[] = (data.activities || []).filter(
     (a) => a.actor !== data.profile.activeUser && !dismissedIds.has(a.id)
   );
+
+  // WhatsApp-style grouping: combine multiple unread alerts of the same type under ONE clean card!
+  const grouped = useMemo<GroupedNotification[]>(() => {
+    const map = new Map<string, GroupedNotification>();
+    for (const act of activities) {
+      const key = `${act.type}_${act.actor}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.items.push(act);
+      } else {
+        map.set(key, {
+          key,
+          type: act.type,
+          actorName: act.actorName,
+          latest: act,
+          items: [act],
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [activities]);
+
+  const dismissGroup = (group: GroupedNotification) => {
+    const ids = group.items.map((i) => i.id);
+    if (onDismissMany) onDismissMany(ids);
+    else ids.forEach((id) => onDismiss(id));
+  };
 
   return (
     <div
@@ -284,7 +375,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
           </button>
         )}
 
-        {activities.length === 0 ? (
+        {grouped.length === 0 ? (
           <div
             className="rounded-3xl p-7 text-center space-y-1.5"
             style={{ backgroundColor: 'var(--surface-soft)' }}
@@ -309,15 +400,15 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
                 Clear all
               </button>
             </div>
-            {activities.map((act) => (
-              <SwipeableNotifCard
-                key={act.id}
-                act={act}
-                onDismiss={onDismiss}
+            {grouped.map((group) => (
+              <SwipeableNotifGroupCard
+                key={group.key}
+                group={group}
+                onDismissGroup={() => dismissGroup(group)}
                 onTap={() => {
-                  onDismiss(act.id);
+                  dismissGroup(group);
                   onClose();
-                  onJump(act.type);
+                  onJump(group.type);
                 }}
               />
             ))}

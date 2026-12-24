@@ -139,6 +139,20 @@ export function initNativePush(
   };
 }
 
+export async function clearAllDeviceNotifications() {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await PushNotifications.removeAllDeliveredNotifications();
+  } catch {
+    // ignore
+  }
+  try {
+    await LocalNotifications.removeAllDeliveredNotifications();
+  } catch {
+    // ignore
+  }
+}
+
 export async function fireDeviceNotification(
   title: string,
   body: string,

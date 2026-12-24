@@ -14,6 +14,7 @@ import { RecipesDrawer } from './components/RecipesDrawer';
 import { useCloudSync } from './hooks/useCloudSync';
 import { useHeroCustom } from './hooks/useHeroCustom';
 import {
+  clearAllDeviceNotifications,
   fireDeviceNotification,
   initNativePush,
 } from './lib/notifications';
@@ -57,6 +58,7 @@ export default function App() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [initialRecipeId, setInitialRecipeId] = useState<string | null>(null);
   const [otaAvailableVersion, setOtaAvailableVersion] = useState<string | null>(null);
+  const [fcmReady, setFcmReady] = useState(false);
   const [liveToast, setLiveToast] = useState<ActivityNotification | null>(null);
   const [toastOffset, setToastOffset] = useState({ x: 0, y: 0 });
   const [toastDragging, setToastDragging] = useState(false);
@@ -126,6 +128,23 @@ export default function App() {
     },
     [data.activities, data.profile.activeUser]
   );
+
+  const dismissManyNotifications = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setDismissedNotifIds((prev) => {
+      const next = new Set(prev);
+      let changed = false;
+      for (const id of ids) {
+        if (id && !next.has(id)) {
+          next.add(id);
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      persistDismissed(next);
+      return next;
+    });
+  }, []);
 
   const clearAllNotifications = () => {
     const allIds = (data.activities || []).map((a) => a.id);
@@ -236,8 +255,11 @@ export default function App() {
       }
       setToastOffset({ x: 0, y: 0 });
       setLiveToast(newest);
-      // TikTok-style: only show sleek in-app toast while inside Scuderia; native Android notifications fire only when app is closed/backgrounded!
-      if (document.visibilityState !== 'visible') {
+      // TikTok-style & Zero-Duplicate:
+      // - While inside Scuderia: only show the 1.8s swipeable in-app banner.
+      // - On native Android with FCM active: Firebase send-push ALREADY delivers the single locked/background push,
+      //   so never fire a second duplicate LocalNotification!
+      if (document.visibilityState !== 'visible' && !fcmReady) {
         fireDeviceNotification(
           `${newest.actorName} · ${newest.title}`,
           newest.detail,
@@ -246,7 +268,43 @@ export default function App() {
         );
       }
     }
-  }, [data.activities, data.profile.activeUser, showChat, dismissNotification]);
+  }, [data.activities, data.profile.activeUser, showChat, dismissNotification, fcmReady]);
+
+  // Clear all Android status-bar notifications the instant you open or return to Scuderia!
+  useEffect(() => {
+    clearAllDeviceNotifications();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        clearAllDeviceNotifications();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    let stateHandle: { remove: () => Promise<void> } | null = null;
+    let resumeHandle: { remove: () => Promise<void> } | null = null;
+    if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('App')) {
+      CapApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) clearAllDeviceNotifications();
+      })
+        .then((h) => {
+          stateHandle = h;
+        })
+        .catch(() => {});
+      CapApp.addListener('resume', () => {
+        clearAllDeviceNotifications();
+      })
+        .then((h) => {
+          resumeHandle = h;
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      stateHandle?.remove().catch(() => {});
+      resumeHandle?.remove().catch(() => {});
+    };
+  }, []);
 
   // Auto-dismiss TikTok-style in-app toast cleanly after 1.8s (pauses while user is swiping it)
   useEffect(() => {
@@ -262,7 +320,6 @@ export default function App() {
     }
   }, [activeTab, cloud.user, cloud.householdId, cloud.syncNow]);
 
-  const [fcmReady, setFcmReady] = useState(false);
   const fcmTokenRef = useRef<string>('');
   const saveFcmTokenRef = useRef(cloud.saveFcmToken);
   saveFcmTokenRef.current = cloud.saveFcmToken;
@@ -873,6 +930,7 @@ export default function App() {
             dismissedIds={dismissedNotifIds}
             fcmReady={fcmReady}
             onDismiss={dismissNotification}
+            onDismissMany={dismissManyNotifications}
             onClearAll={clearAllNotifications}
             onClose={() => setShowNotifications(false)}
             onJump={jumpToActivity}
