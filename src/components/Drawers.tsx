@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { APP_VERSION, CHANGELOG } from '../changelog';
 import { CloudSyncState } from '../hooks/useCloudSync';
+import { HeroCustomization } from '../hooks/useHeroCustom';
 import { compressImageFile } from '../lib/imageUtils';
 import { DatePickerField } from './DatePickerField';
 import { calcAgeLabel } from '../store/useHouseholdStore';
@@ -532,6 +533,8 @@ export const SettingsDrawer: React.FC<{
   data: HouseholdData;
   resolvedDark: boolean;
   cloud: CloudSyncState;
+  heroCustom: HeroCustomization;
+  onUpdateHeroCustom: (patch: Partial<HeroCustomization>) => void;
   onClose: () => void;
   onSetTheme: (theme: ThemeId) => void;
   onSetAppearance: (mode: AppearanceMode) => void;
@@ -542,6 +545,8 @@ export const SettingsDrawer: React.FC<{
   data,
   resolvedDark,
   cloud,
+  heroCustom,
+  onUpdateHeroCustom,
   onClose,
   onSetTheme,
   onSetAppearance,
@@ -891,6 +896,236 @@ export const SettingsDrawer: React.FC<{
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        {/* Home Banner & Hero Icon (Per Phone — Supports Solid, Photo, GIF & Video Live Wallpaper!) */}
+        <div
+          className="p-4 rounded-3xl space-y-3"
+          style={{ backgroundColor: 'var(--surface-soft)' }}
+        >
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wider">
+              Home Banner & Hero Icon (Per Phone)
+            </p>
+            <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+              Customize your top banner (theme, solid color, photo/GIF/live video) & right-side icon!
+            </p>
+          </div>
+
+          {/* Banner Mode */}
+          <div className="space-y-2">
+            <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+              Top Banner Background
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'theme', label: 'Theme' },
+                  { id: 'solid', label: 'Solid Color' },
+                  { id: 'media', label: 'Photo / Live' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => onUpdateHeroCustom({ bannerMode: m.id })}
+                  className="py-2 rounded-xl text-xs font-bold transition"
+                  style={{
+                    backgroundColor:
+                      heroCustom.bannerMode === m.id
+                        ? 'var(--primary)'
+                        : 'var(--surface)',
+                    color:
+                      heroCustom.bannerMode === m.id
+                        ? 'var(--primary-text)'
+                        : 'var(--text)',
+                  }}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {heroCustom.bannerMode === 'solid' && (
+              <div className="flex items-center gap-2 flex-wrap pt-1">
+                {[
+                  '#5b3ce6',
+                  '#cf2323',
+                  '#e86a92',
+                  '#0f172a',
+                  '#0ea5e9',
+                  '#10b981',
+                  '#f59e0b',
+                  '#18181b',
+                ].map((hex) => (
+                  <button
+                    key={hex}
+                    onClick={() => onUpdateHeroCustom({ solidColor: hex })}
+                    className="w-7 h-7 rounded-full border-2 transition active:scale-90"
+                    style={{
+                      backgroundColor: hex,
+                      borderColor:
+                        heroCustom.solidColor === hex ? 'var(--text)' : 'transparent',
+                    }}
+                  />
+                ))}
+                <label className="text-[11px] font-bold px-2.5 py-1 rounded-full cursor-pointer"
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                >
+                  Custom
+                  <input
+                    type="color"
+                    value={heroCustom.solidColor}
+                    onChange={(e) =>
+                      onUpdateHeroCustom({ solidColor: e.target.value })
+                    }
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+            )}
+
+            {heroCustom.bannerMode === 'media' && (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                  {heroCustom.bannerMediaUrl
+                    ? heroCustom.bannerMediaKind === 'video'
+                      ? 'Live video wallpaper active ✓'
+                      : 'Custom photo / GIF active ✓'
+                    : 'Pick a photo, GIF, or short MP4 (<4MB)'}
+                </span>
+                <label
+                  className="px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer shrink-0"
+                  style={{
+                    backgroundColor: 'var(--primary-soft)',
+                    color: 'var(--primary)',
+                  }}
+                >
+                  {heroCustom.bannerMediaUrl ? 'Change' : 'Upload'}
+                  <input
+                    type="file"
+                    accept="image/*,video/mp4,video/webm"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      if (f.type.startsWith('video/')) {
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            onUpdateHeroCustom({
+                              bannerMode: 'media',
+                              bannerMediaKind: 'video',
+                              bannerMediaUrl: reader.result,
+                            });
+                          }
+                        };
+                        reader.readAsDataURL(f);
+                      } else if (f.type === 'image/gif') {
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            onUpdateHeroCustom({
+                              bannerMode: 'media',
+                              bannerMediaKind: 'image',
+                              bannerMediaUrl: reader.result,
+                            });
+                          }
+                        };
+                        reader.readAsDataURL(f);
+                      } else {
+                        const url = await compressImageFile(f, 1080, 0.8);
+                        onUpdateHeroCustom({
+                          bannerMode: 'media',
+                          bannerMediaKind: 'image',
+                          bannerMediaUrl: url,
+                        });
+                      }
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* Right-Side Hero Icon */}
+          <div className="space-y-2 pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
+            <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>
+              Hero Icon (Right Side of Greeting)
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'theme', label: 'Theme Icon' },
+                  { id: 'profile', label: 'My Photo' },
+                  { id: 'custom', label: 'Custom Pic' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => onUpdateHeroCustom({ heroIconMode: m.id })}
+                  className="py-2 rounded-xl text-xs font-bold transition"
+                  style={{
+                    backgroundColor:
+                      heroCustom.heroIconMode === m.id
+                        ? 'var(--primary)'
+                        : 'var(--surface)',
+                    color:
+                      heroCustom.heroIconMode === m.id
+                        ? 'var(--primary-text)'
+                        : 'var(--text)',
+                  }}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {heroCustom.heroIconMode === 'custom' && (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  {heroCustom.customHeroImage
+                    ? 'Custom hero pic active ✓'
+                    : 'Upload Gojo, Ferrari, cat, or couple pic'}
+                </span>
+                <label
+                  className="px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer shrink-0"
+                  style={{
+                    backgroundColor: 'var(--primary-soft)',
+                    color: 'var(--primary)',
+                  }}
+                >
+                  {heroCustom.customHeroImage ? 'Change' : 'Upload'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      if (f.type === 'image/gif') {
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            onUpdateHeroCustom({
+                              heroIconMode: 'custom',
+                              customHeroImage: reader.result,
+                            });
+                          }
+                        };
+                        reader.readAsDataURL(f);
+                      } else {
+                        const url = await compressImageFile(f, 400, 0.85);
+                        onUpdateHeroCustom({
+                          heroIconMode: 'custom',
+                          customHeroImage: url,
+                        });
+                      }
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            )}
           </div>
         </div>
 

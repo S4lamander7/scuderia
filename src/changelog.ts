@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.1';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.0.1',
+    date: '24 Dec 2026',
+    highlights: [
+      'Per-Phone Home Banner customization: switch between Theme gradient, Solid Color picker, or Photo / Animated GIF / Looping Video Live Wallpaper!',
+      'Customizable Hero Icon (right of greeting): swap between Theme Icon, your Profile Photo, or any Custom Picture/GIF (saved per phone)',
+    ],
+  },
   {
     version: '1.0.0',
     date: '24 Dec 2026',

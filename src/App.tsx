@@ -10,6 +10,7 @@ import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { RecipesDrawer } from './components/RecipesDrawer';
 import { useCloudSync } from './hooks/useCloudSync';
+import { useHeroCustom } from './hooks/useHeroCustom';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MoreScreen } from './screens/MoreScreen';
@@ -32,6 +33,7 @@ export default function App() {
   );
 
   const cloud = useCloudSync(data, handleRemoteData);
+  const { heroCustom, updateHeroCustom } = useHeroCustom();
 
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [tasksMode, setTasksMode] = useState<'tasks' | 'bills'>('tasks');
@@ -277,6 +279,7 @@ export default function App() {
             data={data}
             resolvedDark={resolvedDark}
             unreadNotifications={unreadNotifications}
+            heroCustom={heroCustom}
             onNavigate={(tab) => {
               if (tab === 'tasks') setTasksMode('tasks');
               setActiveTab(tab);
@@ -505,6 +508,8 @@ export default function App() {
             data={data}
             resolvedDark={resolvedDark}
             cloud={cloud}
+            heroCustom={heroCustom}
+            onUpdateHeroCustom={updateHeroCustom}
             onClose={() => setShowSettings(false)}
             onSetTheme={store.setTheme}
             onSetAppearance={store.setAppearance}

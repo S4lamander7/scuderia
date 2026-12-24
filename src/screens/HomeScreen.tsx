@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { CoupleMascot, HeroMascot } from '../components/ThemeMascots';
+import { HeroCustomization } from '../hooks/useHeroCustom';
 import { calcAgeLabel } from '../store/useHouseholdStore';
 import { THEME_ORDER, THEMES } from '../themes';
 import {
@@ -30,6 +31,7 @@ interface HomeScreenProps {
   data: HouseholdData;
   resolvedDark: boolean;
   unreadNotifications: number;
+  heroCustom: HeroCustomization;
   onNavigate: (tab: TabId) => void;
   onOpenKids: () => void;
   onOpenChat: () => void;
@@ -55,6 +57,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   data,
   resolvedDark,
   unreadNotifications,
+  heroCustom,
   onNavigate,
   onOpenKids,
   onOpenChat,
@@ -144,22 +147,55 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     setTimeout(() => setPingSent(false), 2500);
   };
 
+  const myAvatar =
+    profile.activeUser === 'wife' ? profile.wifeAvatar : profile.husbandAvatar;
+  const activeBannerUrl =
+    heroCustom.bannerMode === 'media'
+      ? heroCustom.bannerMediaUrl
+      : heroCustom.bannerMode === 'theme'
+      ? profile.homeBanner
+      : undefined;
+  const isVideoBanner =
+    heroCustom.bannerMode === 'media' && heroCustom.bannerMediaKind === 'video';
+
   return (
     <div className="pb-28">
-      {/* Hero Header (with optional custom Home Cover Banner) */}
-      <div className="hero-gradient px-5 pb-6 rounded-b-[32px] safe-top-hero relative overflow-hidden">
-        {profile.homeBanner && (
+      {/* Hero Header (Theme Gradient, Solid Color, or Photo/GIF/Video Live Wallpaper) */}
+      <div
+        className={`${
+          heroCustom.bannerMode === 'solid' ? '' : 'hero-gradient'
+        } px-5 pb-6 rounded-b-[32px] safe-top-hero relative overflow-hidden`}
+        style={
+          heroCustom.bannerMode === 'solid'
+            ? {
+                background: `linear-gradient(180deg, ${heroCustom.solidColor} 0%, ${heroCustom.solidColor} 78%, var(--bg) 100%)`,
+              }
+            : undefined
+        }
+      >
+        {activeBannerUrl && (
           <>
-            <img
-              src={profile.homeBanner}
-              alt="Home cover"
-              className="absolute inset-0 w-full h-full object-cover"
-            />
+            {isVideoBanner ? (
+              <video
+                src={activeBannerUrl}
+                autoPlay
+                loop
+                muted
+                playsInline
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            ) : (
+              <img
+                src={activeBannerUrl}
+                alt="Home cover"
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            )}
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.52) 65%, var(--bg) 100%)',
+                  'linear-gradient(180deg, rgba(0,0,0,0.36) 0%, rgba(0,0,0,0.48) 70%, var(--bg) 100%)',
               }}
             />
           </>
@@ -254,7 +290,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {themeCfg.greetingSub}
             </p>
           </div>
-          <HeroMascot theme={data.theme} className="w-24 h-24 shrink-0 drop-shadow-md" />
+          <button
+            onClick={onOpenSettings}
+            title="Tap to change Hero Icon / Profile Pic"
+            className="shrink-0 transition active:scale-95"
+          >
+            {heroCustom.heroIconMode === 'custom' && heroCustom.customHeroImage ? (
+              <img
+                src={heroCustom.customHeroImage}
+                alt="Hero icon"
+                className="w-22 h-22 rounded-[26px] object-cover border-2 border-white/60 shadow-lg"
+              />
+            ) : heroCustom.heroIconMode === 'profile' && myAvatar ? (
+              <img
+                src={myAvatar}
+                alt={activeName}
+                className="w-22 h-22 rounded-full object-cover border-3 border-white/80 shadow-lg"
+              />
+            ) : (
+              <HeroMascot theme={data.theme} className="w-24 h-24 drop-shadow-md" />
+            )}
+          </button>
         </div>
 
         {/* Global Search Bar */}
