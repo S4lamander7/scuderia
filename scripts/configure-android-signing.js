@@ -32,10 +32,9 @@ if (!content.includes('signingConfigs')) {
         }
     }
 `;
-  content = content.replace(/buildTypes\s*\{/, `${signingBlock}\n    buildTypes {`);
   content = content.replace(
-    /release\s*\{/,
-    `release {\n            signingConfig signingConfigs.release`
+    /buildTypes\s*\{\s*release\s*\{/,
+    `${signingBlock}\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release`
   );
   console.log('Configured Gradle release signing successfully.');
 } else {
