@@ -39,6 +39,7 @@ export interface CloudSyncState {
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
+  saveFcmToken: (token: string) => Promise<void>;
   joinByCode: (code: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
@@ -173,6 +174,7 @@ export function useCloudSync(
   const isApplyingRemoteRef = useRef(false);
   const lastPushedJsonRef = useRef<string>('');
   const lastSyncedObjRef = useRef<Record<string, any> | null>(null);
+  const lastPushedActivityIdRef = useRef<string>(data.activities?.[0]?.id || '');
   const dataRef = useRef(data);
   dataRef.current = data;
 
@@ -434,6 +436,26 @@ export function useCloudSync(
           return;
         }
 
+        // If we just created a brand-new activity on this phone, send a true FCM Push to partner!
+        const topAct = (shared as any).activities?.[0];
+        if (
+          topAct?.id &&
+          topAct.id !== lastPushedActivityIdRef.current &&
+          topAct.actor === data.profile.activeUser
+        ) {
+          lastPushedActivityIdRef.current = topAct.id;
+          supabase.functions
+            .invoke('send-push', {
+              body: {
+                householdId,
+                title: `${topAct.actorName} · ${topAct.title}`,
+                body: topAct.detail,
+                activityType: topAct.type,
+              },
+            })
+            .catch(() => {});
+        }
+
         // If merge brought in partner's new chats/items, reflect them immediately on screen!
         if (mergedStr !== serialized) {
           isApplyingRemoteRef.current = true;
@@ -523,6 +545,22 @@ export function useCloudSync(
     await supabase.auth.signOut();
   };
 
+  const saveFcmToken = useCallback(
+    async (token: string) => {
+      if (!user || !householdId || !token) return;
+      try {
+        await supabase
+          .from('household_members')
+          .update({ fcm_token: token })
+          .eq('user_id', user.id)
+          .eq('household_id', householdId);
+      } catch {
+        // ignore if fcm_token column not migrated yet
+      }
+    },
+    [user, householdId]
+  );
+
   const joinByCode = async (code: string) => {
     if (!user) return { ok: false, error: 'Sign in with Google first' };
     try {
@@ -570,6 +608,7 @@ export function useCloudSync(
     signInWithGoogle,
     signOut,
     syncNow: pullLatestHousehold,
+    saveFcmToken,
     joinByCode,
   };
 }

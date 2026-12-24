@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { PushNotifications } from '@capacitor/push-notifications';
 import { ActivityType } from '../types';
 
 let channelReady = false;
@@ -11,7 +12,7 @@ async function ensureChannel() {
       id: 'scuderia_updates',
       name: 'Scuderia Updates',
       description: 'Partner chats, chores, calendar events & restock alerts',
-      importance: 4, // HIGH — shows heads-up banner + sound
+      importance: 4, // HIGH — heads-up banner + sound
       visibility: 1,
       vibration: true,
     });
@@ -26,12 +27,19 @@ export async function checkNotificationStatus(): Promise<
 > {
   if (Capacitor.isNativePlatform()) {
     try {
-      const res = await LocalNotifications.checkPermissions();
-      if (res.display === 'granted') return 'granted';
-      if (res.display === 'denied') return 'denied';
+      const res = await PushNotifications.checkPermissions();
+      if (res.receive === 'granted') return 'granted';
+      if (res.receive === 'denied') return 'denied';
       return 'prompt';
     } catch {
-      return 'unsupported';
+      try {
+        const res = await LocalNotifications.checkPermissions();
+        if (res.display === 'granted') return 'granted';
+        if (res.display === 'denied') return 'denied';
+        return 'prompt';
+      } catch {
+        return 'unsupported';
+      }
     }
   }
   if (typeof Notification === 'undefined') return 'unsupported';
@@ -42,6 +50,16 @@ export async function checkNotificationStatus(): Promise<
 
 export async function requestNotificationAccess(): Promise<boolean> {
   if (Capacitor.isNativePlatform()) {
+    try {
+      await ensureChannel();
+      const pushPerm = await PushNotifications.requestPermissions();
+      if (pushPerm.receive === 'granted') {
+        await PushNotifications.register();
+        return true;
+      }
+    } catch {
+      // fall through to local notifications
+    }
     try {
       const res = await LocalNotifications.requestPermissions();
       if (res.display === 'granted') {
@@ -56,6 +74,59 @@ export async function requestNotificationAccess(): Promise<boolean> {
   if (typeof Notification === 'undefined') return false;
   const res = await Notification.requestPermission();
   return res === 'granted';
+}
+
+export function initNativePush(
+  onToken: (token: string) => void,
+  onTap: (type: ActivityType) => void
+): () => void {
+  if (!Capacitor.isNativePlatform()) return () => {};
+
+  let disposed = false;
+  const handles: { remove: () => Promise<void> }[] = [];
+
+  (async () => {
+    try {
+      await ensureChannel();
+      const hReg = await PushNotifications.addListener('registration', (tok) => {
+        if (tok?.value) onToken(tok.value);
+      });
+      const hPushTap = await PushNotifications.addListener(
+        'pushNotificationActionPerformed',
+        (action) => {
+          const t = action?.notification?.data?.type as ActivityType | undefined;
+          if (t) onTap(t);
+        }
+      );
+      const hLocalTap = await LocalNotifications.addListener(
+        'localNotificationActionPerformed',
+        (action) => {
+          const t = action?.notification?.extra?.type as ActivityType | undefined;
+          if (t) onTap(t);
+        }
+      );
+
+      if (disposed) {
+        hReg.remove();
+        hPushTap.remove();
+        hLocalTap.remove();
+        return;
+      }
+      handles.push(hReg, hPushTap, hLocalTap);
+
+      const perm = await PushNotifications.checkPermissions();
+      if (perm.receive === 'granted') {
+        await PushNotifications.register();
+      }
+    } catch {
+      // ignore on older APK without PushNotifications plugin
+    }
+  })();
+
+  return () => {
+    disposed = true;
+    handles.forEach((h) => h.remove().catch(() => {}));
+  };
 }
 
 export async function fireDeviceNotification(
@@ -103,30 +174,4 @@ export async function fireDeviceNotification(
       // ignore
     }
   }
-}
-
-export function subscribeNotificationTap(
-  onTap: (type: ActivityType) => void
-): () => void {
-  if (!Capacitor.isNativePlatform()) return () => {};
-  let removed = false;
-  let handle: { remove: () => Promise<void> } | null = null;
-
-  LocalNotifications.addListener(
-    'localNotificationActionPerformed',
-    (action) => {
-      const t = action?.notification?.extra?.type as ActivityType | undefined;
-      if (t) onTap(t);
-    }
-  )
-    .then((h) => {
-      if (removed) h.remove();
-      else handle = h;
-    })
-    .catch(() => {});
-
-  return () => {
-    removed = true;
-    handle?.remove().catch(() => {});
-  };
 }

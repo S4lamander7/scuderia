@@ -18,9 +18,17 @@ if (fs.existsSync(manifestPath)) {
       '<uses-permission android:name="android.permission.INTERNET" />',
       `<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />`
     );
-    fs.writeFileSync(manifestPath, manifest, 'utf8');
     console.log('Added POST_NOTIFICATIONS permission to AndroidManifest.xml');
   }
+  // Set minimalist Scuderia icon & high-priority channel for background FCM pushes!
+  if (!manifest.includes('default_notification_icon')) {
+    manifest = manifest.replace(
+      '</application>',
+      `    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_scuderia" />\n        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="scuderia_updates" />\n    </application>`
+    );
+    console.log('Added FCM default_notification_icon & channel metadata to AndroidManifest.xml');
+  }
+  fs.writeFileSync(manifestPath, manifest, 'utf8');
 }
 
 // 2. Add minimalist white vector status-bar icon (ic_stat_scuderia.xml)

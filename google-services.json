@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "1053308601334",
+    "project_id": "scuderia-518604",
+    "storage_bucket": "scuderia-518604.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1053308601334:android:abb3becc6aa3b67b2c7dd7",
+        "android_client_info": {
+          "package_name": "com.scuderia.home"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1053308601334-p8it3j808ot1f7mmrfb3pg0omob2t9n4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDF6tx_ZX_vyOxSPelE90P4VOCk6EXzZZM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1053308601334-p8it3j808ot1f7mmrfb3pg0omob2t9n4.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

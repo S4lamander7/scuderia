@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.1.2';
+export const APP_VERSION = '1.2.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.2.0',
+    date: '24 Dec 2026',
+    highlights: [
+      'True WhatsApp-style Locked-Screen Android Push Notifications via Firebase Cloud Messaging (FCM) + Supabase Edge Function!',
+      'Minimalist Scuderia status-bar icon & direct tap deep-linking to Chat, Calendar, Tasks, Restock, Expenses & Memories',
+    ],
+  },
   {
     version: '1.1.2',
     date: '24 Dec 2026',

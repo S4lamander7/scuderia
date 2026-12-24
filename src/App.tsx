@@ -13,7 +13,7 @@ import { useCloudSync } from './hooks/useCloudSync';
 import { useHeroCustom } from './hooks/useHeroCustom';
 import {
   fireDeviceNotification,
-  subscribeNotificationTap,
+  initNativePush,
 } from './lib/notifications';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -97,12 +97,27 @@ export default function App() {
     }
   }, [data.activities, data.profile.activeUser]);
 
-  // Deep-link to Chat / Calendar / Tasks / Restock when tapping an Android notification!
+  const fcmTokenRef = useRef<string>('');
+
+  // Register FCM Push token + deep-link to Chat / Calendar / Tasks / Restock when tapping any Android notification!
   useEffect(() => {
-    return subscribeNotificationTap((type) => {
-      jumpToActivity(type);
-    });
+    return initNativePush(
+      (token) => {
+        fcmTokenRef.current = token;
+        cloud.saveFcmToken(token);
+      },
+      (type) => {
+        jumpToActivity(type);
+      }
+    );
   }, []);
+
+  // Re-save FCM token once user & householdId finish loading
+  useEffect(() => {
+    if (cloud.user && cloud.householdId && fcmTokenRef.current) {
+      cloud.saveFcmToken(fcmTokenRef.current);
+    }
+  }, [cloud.user, cloud.householdId, cloud.saveFcmToken]);
 
   const unreadNotifications = (() => {
     const acts = data.activities || [];
