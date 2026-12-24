@@ -596,6 +596,7 @@ export const SettingsDrawer: React.FC<{
   const [joinInput, setJoinInput] = useState('');
   const [joinMsg, setJoinMsg] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [showSwitchHousehold, setShowSwitchHousehold] = useState(false);
   const [wifeNameDraft, setWifeNameDraft] = useState(profile.wifeName);
   const [husbandNameDraft, setHusbandNameDraft] = useState(profile.husbandName);
 
@@ -780,65 +781,129 @@ export const SettingsDrawer: React.FC<{
                 </button>
               </div>
 
-              {cloud.inviteCode && (
-                <div
-                  className="p-3 rounded-2xl flex items-center justify-between gap-2"
-                  style={{ backgroundColor: 'var(--surface)' }}
-                >
-                  <div>
-                    <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
-                      Household Invite Code
-                    </p>
-                    <p className="text-base font-extrabold tracking-widest" style={{ color: 'var(--primary)' }}>
-                      {cloud.inviteCode}
-                    </p>
+              {cloud.inviteCode ? (
+                <>
+                  <div
+                    className="p-3 rounded-2xl flex items-center justify-between gap-2"
+                    style={{ backgroundColor: 'var(--surface)' }}
+                  >
+                    <div>
+                      <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
+                        Shared Household Code
+                      </p>
+                      <p className="text-base font-extrabold tracking-widest" style={{ color: 'var(--primary)' }}>
+                        {cloud.inviteCode}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={handleCopyCode}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold"
+                        style={{
+                          backgroundColor: 'var(--surface-soft)',
+                          color: 'var(--text)',
+                        }}
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        {copiedCode ? 'Copied' : 'Code'}
+                      </button>
+                      <button
+                        onClick={handleShareInviteLink}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold"
+                        style={{
+                          backgroundColor: 'var(--primary-soft)',
+                          color: 'var(--primary)',
+                        }}
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        Share link
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
+
+                  <button
+                    type="button"
+                    onClick={() => setShowSwitchHousehold((s) => !s)}
+                    className="text-[11px] font-bold"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    {showSwitchHousehold
+                      ? 'Hide switch household'
+                      : 'Need to join a different household code?'}
+                  </button>
+
+                  {showSwitchHousehold && (
+                    <form onSubmit={handleJoinCode} className="flex items-center gap-1.5">
+                      <input
+                        value={joinInput}
+                        onChange={(e) => setJoinInput(e.target.value)}
+                        placeholder="Enter partner's code (e.g. SCU347)"
+                        className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold outline-none uppercase"
+                        style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                      />
+                      <button
+                        type="submit"
+                        className="px-3.5 py-2 rounded-xl text-xs font-extrabold"
+                        style={{
+                          backgroundColor: 'var(--primary)',
+                          color: 'var(--primary-text)',
+                        }}
+                      >
+                        Join
+                      </button>
+                    </form>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-2.5">
+                  <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                    Choose one option so only <strong>one partner</strong> creates the code:
+                  </p>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setJoinMsg('Creating household...');
+                      const res = await cloud.createNewHousehold();
+                      setJoinMsg(
+                        res.ok
+                          ? 'Household created! Share your code with your partner ✓'
+                          : res.error || 'Failed to create'
+                      );
+                    }}
+                    className="w-full py-2.5 rounded-full text-xs font-extrabold transition active:scale-95"
+                    style={{
+                      backgroundColor: 'var(--primary)',
+                      color: 'var(--primary-text)',
+                    }}
+                  >
+                    Create New Household (Get Invite Code)
+                  </button>
+                  <div className="flex items-center gap-2 text-[10px] font-bold uppercase opacity-60">
+                    <span className="flex-1 h-px" style={{ backgroundColor: 'var(--border)' }} />
+                    <span>or join partner</span>
+                    <span className="flex-1 h-px" style={{ backgroundColor: 'var(--border)' }} />
+                  </div>
+                  <form onSubmit={handleJoinCode} className="flex items-center gap-1.5">
+                    <input
+                      value={joinInput}
+                      onChange={(e) => setJoinInput(e.target.value)}
+                      placeholder="Enter partner's code (e.g. SCU347)"
+                      className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold outline-none uppercase"
+                      style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                    />
                     <button
-                      onClick={handleCopyCode}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold"
+                      type="submit"
+                      className="px-3.5 py-2 rounded-xl text-xs font-extrabold"
                       style={{
-                        backgroundColor: 'var(--surface-soft)',
-                        color: 'var(--text)',
+                        backgroundColor: 'var(--primary)',
+                        color: 'var(--primary-text)',
                       }}
                     >
-                      <Copy className="w-3.5 h-3.5" />
-                      {copiedCode ? 'Copied' : 'Code'}
+                      Join
                     </button>
-                    <button
-                      onClick={handleShareInviteLink}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold"
-                      style={{
-                        backgroundColor: 'var(--primary-soft)',
-                        color: 'var(--primary)',
-                      }}
-                    >
-                      <Share2 className="w-3.5 h-3.5" />
-                      Share link
-                    </button>
-                  </div>
+                  </form>
                 </div>
               )}
-
-              <form onSubmit={handleJoinCode} className="flex items-center gap-1.5">
-                <input
-                  value={joinInput}
-                  onChange={(e) => setJoinInput(e.target.value)}
-                  placeholder="Join partner's code (e.g. SCU7X2)"
-                  className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold outline-none uppercase"
-                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-                />
-                <button
-                  type="submit"
-                  className="px-3.5 py-2 rounded-xl text-xs font-extrabold"
-                  style={{
-                    backgroundColor: 'var(--primary)',
-                    color: 'var(--primary-text)',
-                  }}
-                >
-                  Join
-                </button>
-              </form>
               {joinMsg && (
                 <p className="text-xs font-semibold" style={{ color: 'var(--primary)' }}>
                   {joinMsg}

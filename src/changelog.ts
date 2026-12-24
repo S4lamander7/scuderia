@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.2.1';
+export const APP_VERSION = '1.2.2';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.2.2',
+    date: '24 Dec 2026',
+    highlights: [
+      'Clean Life360-style onboarding for new couples: first partner taps "Create New Household" (gets 1 code), second partner simply enters that code to join — no duplicate codes!',
+      'Tucked "Join a different household code" behind a subtle link once linked so Settings stays super clean',
+    ],
+  },
   {
     version: '1.2.1',
     date: '24 Dec 2026',

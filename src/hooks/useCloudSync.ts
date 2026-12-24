@@ -57,6 +57,7 @@ export interface CloudSyncState {
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
   saveFcmToken: (token: string) => Promise<void>;
+  createNewHousehold: () => Promise<{ ok: boolean; error?: string }>;
   joinByCode: (code: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
@@ -275,24 +276,11 @@ export function useCloudSync(
           return;
         }
 
-        // First-time user: create a household with their current local data
-        const code = generateInviteCode();
-        const shared = extractSharedPayload(dataRef.current);
-        const { data: newId, error: createErr } = await supabase.rpc(
-          'create_household',
-          {
-            p_code: code,
-            p_data: shared,
-            p_email: authUser.email || null,
-          }
-        );
-
-        if (createErr) throw createErr;
-        saveActiveHouseholdId(newId as string);
-        lastPushedJsonRef.current = JSON.stringify(shared);
-        setHouseholdId(newId as string);
-        setInviteCode(code);
-        setSyncStatus('synced');
+        // New user with no household yet: let them explicitly choose "Create Household" OR "Join Partner's Code"
+        // (prevents creating duplicate conflicting invite codes for couples!)
+        setHouseholdId(null);
+        setInviteCode(null);
+        setSyncStatus('local');
       } catch (err: any) {
         setSyncStatus('error');
         setSyncError(err?.message || 'Cloud sync failed');
@@ -585,6 +573,37 @@ export function useCloudSync(
     [user, householdId]
   );
 
+  const createNewHousehold = async () => {
+    if (!user) return { ok: false, error: 'Sign in with Google first' };
+    setSyncStatus('connecting');
+    setSyncError(null);
+    try {
+      const code = generateInviteCode();
+      const shared = extractSharedPayload(dataRef.current);
+      const { data: newId, error: createErr } = await supabase.rpc(
+        'create_household',
+        {
+          p_code: code,
+          p_data: shared,
+          p_email: user.email || null,
+        }
+      );
+      if (createErr) throw createErr;
+      saveActiveHouseholdId(newId as string);
+      lastSyncedObjRef.current = shared as Record<string, any>;
+      lastPushedJsonRef.current = JSON.stringify(shared);
+      setHouseholdId(newId as string);
+      setInviteCode(code);
+      setSyncStatus('synced');
+      return { ok: true };
+    } catch (e: any) {
+      setSyncStatus('error');
+      const msg = e?.message || 'Could not create household';
+      setSyncError(msg);
+      return { ok: false, error: msg };
+    }
+  };
+
   const joinByCode = async (code: string) => {
     if (!user) return { ok: false, error: 'Sign in with Google first' };
     try {
@@ -634,6 +653,7 @@ export function useCloudSync(
     signOut,
     syncNow: pullLatestHousehold,
     saveFcmToken,
+    createNewHousehold,
     joinByCode,
   };
 }
