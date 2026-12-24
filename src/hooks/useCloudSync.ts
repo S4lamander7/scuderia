@@ -38,6 +38,7 @@ export interface CloudSyncState {
   hasGoogleToken: boolean;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
+  syncNow: () => Promise<void>;
   joinByCode: (code: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
@@ -224,6 +225,54 @@ export function useCloudSync(
     return () => sub.subscription.unsubscribe();
   }, [loadOrCreateHousehold]);
 
+  // Pull latest household snapshot from Supabase (on resume, focus, or manual Sync Now)
+  const pullLatestHousehold = useCallback(async () => {
+    if (!householdId || !user) return;
+    try {
+      const { data: hh, error } = await supabase
+        .from('households')
+        .select('data')
+        .eq('id', householdId)
+        .single();
+      if (error || !hh?.data) return;
+      const remoteStr = JSON.stringify(hh.data);
+      if (remoteStr === lastPushedJsonRef.current) return;
+
+      isApplyingRemoteRef.current = true;
+      lastPushedJsonRef.current = remoteStr;
+      onRemoteData(hh.data as Partial<HouseholdData>);
+      setTimeout(() => {
+        isApplyingRemoteRef.current = false;
+      }, 300);
+      setSyncStatus('synced');
+    } catch {
+      // ignore transient offline errors
+    }
+  }, [householdId, user, onRemoteData]);
+
+  // Auto-refresh whenever phone wakes up or returns to Scuderia
+  useEffect(() => {
+    if (!householdId || !user) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        pullLatestHousehold();
+      }
+    };
+    const onFocus = () => pullLatestHousehold();
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onFocus);
+    const poll = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        pullLatestHousehold();
+      }
+    }, 15000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onFocus);
+      clearInterval(poll);
+    };
+  }, [householdId, user, pullLatestHousehold]);
+
   // Realtime subscription to partner's updates
   useEffect(() => {
     if (!householdId) return;
@@ -407,6 +456,7 @@ export function useCloudSync(
     hasGoogleToken,
     signInWithGoogle,
     signOut,
+    syncNow: pullLatestHousehold,
     joinByCode,
   };
 }

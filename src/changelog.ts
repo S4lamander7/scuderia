@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.0.2';
+export const APP_VERSION = '1.0.3';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,13 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.0.3',
+    date: '24 Dec 2026',
+    highlights: [
+      'Auto-sync on app wake/resume + 15-second live refresh so chats, chores & events never get missed after your phone sleeps!',
+    ],
+  },
   {
     version: '1.0.2',
     date: '24 Dec 2026',
