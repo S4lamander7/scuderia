@@ -1129,10 +1129,10 @@ export const SettingsDrawer: React.FC<{
           </div>
         </div>
 
-        {/* Profile Pictures & Home Banner */}
+        {/* Couple Profile Photos (Shared across both phones) */}
         <div className="space-y-2.5">
           <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-            Profile Photos & Home Banner
+            Couple Profile Photos (Shared)
           </p>
           <div className="grid grid-cols-2 gap-2.5">
             {(
@@ -1184,58 +1184,6 @@ export const SettingsDrawer: React.FC<{
                 </div>
               </div>
             ))}
-          </div>
-
-          <div
-            className="p-3 rounded-2xl flex items-center justify-between gap-3"
-            style={{ backgroundColor: 'var(--surface-soft)' }}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className="w-12 h-9 rounded-xl overflow-hidden shrink-0 flex items-center justify-center"
-                style={{ backgroundColor: 'var(--primary-soft)', color: 'var(--primary)' }}
-              >
-                {profile.homeBanner ? (
-                  <img src={profile.homeBanner} alt="Banner" className="w-full h-full object-cover" />
-                ) : (
-                  <ImageIcon className="w-4 h-4" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-extrabold">Home Cover Banner</p>
-                <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                  Photo behind your Home header
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {profile.homeBanner && (
-                <button
-                  onClick={() => onUpdateProfile({ homeBanner: undefined })}
-                  className="text-[11px] font-bold px-2.5 py-1.5 rounded-full"
-                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
-                >
-                  Clear
-                </button>
-              )}
-              <label
-                className="text-[11px] font-bold px-3 py-1.5 rounded-full cursor-pointer"
-                style={{ backgroundColor: 'var(--primary-soft)', color: 'var(--primary)' }}
-              >
-                {profile.homeBanner ? 'Change' : 'Upload'}
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (!f) return;
-                    const url = await compressImageFile(f, 1080, 0.78);
-                    onUpdateProfile({ homeBanner: url });
-                  }}
-                  className="hidden"
-                />
-              </label>
-            </div>
           </div>
         </div>
 

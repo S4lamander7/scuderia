@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.0.1';
+export const APP_VERSION = '1.0.2';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,13 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.0.2',
+    date: '24 Dec 2026',
+    highlights: [
+      'Cleaned up Settings by removing the duplicate Home Cover Banner row so per-phone Banner & shared Couple Profile Photos are crystal clear',
+    ],
+  },
   {
     version: '1.0.1',
     date: '24 Dec 2026',
