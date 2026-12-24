@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.1.1';
+export const APP_VERSION = '1.1.2';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,13 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.1.2',
+    date: '24 Dec 2026',
+    highlights: [
+      'Fixed Couple Chat chronological order: messages strictly sort oldest-to-newest with the latest message always at the bottom (auto-scrolls like WhatsApp!)',
+    ],
+  },
   {
     version: '1.1.1',
     date: '24 Dec 2026',

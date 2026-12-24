@@ -75,6 +75,17 @@ function mergeArrayPreservingPartnerAdditions<T extends { id: string }>(
   return [...partnerNew, ...localArr];
 }
 
+function extractTimestamp(item: any): number {
+  if (typeof item?.createdAt === 'number') return item.createdAt;
+  if (typeof item?.createdAt === 'string') {
+    const parsed = Date.parse(item.createdAt);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  const m = String(item?.id || '').match(/_(\d{10,})/);
+  if (m) return Number(m[1]);
+  return 0;
+}
+
 function mergeAppendOnly<T extends { id: string }>(
   localArr: T[] = [],
   remoteArr: T[] = [],
@@ -87,6 +98,8 @@ function mergeAppendOnly<T extends { id: string }>(
     seen.add(item.id);
     out.push(item);
   }
+  // Always sort newest-first so messages[0] and activities[0] are truly the latest!
+  out.sort((a, b) => extractTimestamp(b) - extractTimestamp(a));
   return out.slice(0, limit);
 }
 

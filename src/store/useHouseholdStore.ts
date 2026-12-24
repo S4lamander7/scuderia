@@ -512,22 +512,26 @@ export function useHouseholdStore() {
     }));
 
   const sendMessage = (from: PartnerRole, text: string) =>
-    setData((prev) => ({
-      ...prev,
-      messages: [
-        {
-          id: `msg_${Date.now()}`,
-          from,
-          text,
-          timestamp: new Date().toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
-        },
-        ...prev.messages,
-      ],
-      activities: makeActivity(prev, 'chat', 'New message', text, from),
-    }));
+    setData((prev) => {
+      const now = Date.now();
+      return {
+        ...prev,
+        messages: [
+          {
+            id: `msg_${now}`,
+            from,
+            text,
+            createdAt: now,
+            timestamp: new Date(now).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+          },
+          ...prev.messages,
+        ],
+        activities: makeActivity(prev, 'chat', 'New message', text, from),
+      };
+    });
 
   const addMemory = (memory: Omit<MemoryItem, 'id'>) =>
     setData((prev) => ({

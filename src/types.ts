@@ -130,6 +130,7 @@ export interface PartnerMessage {
   from: PartnerRole;
   text: string;
   timestamp: string;
+  createdAt?: number;
 }
 
 export interface MoodState {

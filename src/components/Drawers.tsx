@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Baby,
   Camera,
@@ -422,7 +422,22 @@ export const ChatDrawer: React.FC<{
   onSend: (from: PartnerRole, text: string) => void;
 }> = ({ data, onClose, onSend }) => {
   const [text, setText] = useState('');
+  const bottomRef = useRef<HTMLDivElement | null>(null);
   const { profile } = data;
+
+  // Sort strictly oldest -> newest so the latest message is ALWAYS at the bottom (like WhatsApp!)
+  const orderedMessages = [...data.messages].sort((a, b) => {
+    const getTs = (m: typeof a) => {
+      if (typeof m.createdAt === 'number') return m.createdAt;
+      const match = String(m.id).match(/_(\d{10,})/);
+      return match ? Number(match[1]) : 0;
+    };
+    return getTs(a) - getTs(b);
+  });
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [orderedMessages.length]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -466,8 +481,8 @@ export const ChatDrawer: React.FC<{
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto no-scrollbar py-4 space-y-2.5 flex flex-col-reverse">
-          {data.messages.map((m) => {
+        <div className="flex-1 overflow-y-auto no-scrollbar py-4 space-y-2.5 flex flex-col">
+          {orderedMessages.map((m) => {
             const mine = m.from === profile.activeUser;
             return (
               <div
@@ -495,6 +510,7 @@ export const ChatDrawer: React.FC<{
               </div>
             );
           })}
+          <div ref={bottomRef} />
         </div>
 
         <form
