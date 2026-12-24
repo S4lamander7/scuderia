@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { APP_VERSION } from './changelog';
 import { BottomNav } from './components/BottomNav';
 import { ChatDrawer, KidsDrawer, SettingsDrawer } from './components/Drawers';
 import { ExpensesDrawer } from './components/ExpensesDrawer';
 import { MealPlannerDrawer } from './components/MealPlannerDrawer';
+import { MemoriesDrawer } from './components/MemoriesDrawer';
+import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { RecipesDrawer } from './components/RecipesDrawer';
 import { useCloudSync } from './hooks/useCloudSync';
@@ -15,7 +17,7 @@ import { RestockScreen } from './screens/RestockScreen';
 import { TasksScreen } from './screens/TasksScreen';
 import { useHouseholdStore } from './store/useHouseholdStore';
 import { THEMES } from './themes';
-import { HouseholdData, TabId } from './types';
+import { ActivityNotification, ActivityType, HouseholdData, TabId } from './types';
 
 export default function App() {
   const store = useHouseholdStore();
@@ -39,8 +41,88 @@ export default function App() {
   const [showExpenses, setShowExpenses] = useState(false);
   const [showMealPlanner, setShowMealPlanner] = useState(false);
   const [showRecipes, setShowRecipes] = useState(false);
+  const [showMemories, setShowMemories] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
   const [initialRecipeId, setInitialRecipeId] = useState<string | null>(null);
   const [otaAvailableVersion, setOtaAvailableVersion] = useState<string | null>(null);
+  const [liveToast, setLiveToast] = useState<ActivityNotification | null>(null);
+  const [lastSeenActivityId, setLastSeenActivityId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('scuderia_last_seen_act') || '';
+    } catch {
+      return '';
+    }
+  });
+  const latestActIdRef = useRef<string>(data.activities?.[0]?.id || '');
+
+  // Trigger minimalist live notification toast + device notification when partner updates anything!
+  useEffect(() => {
+    const newest = data.activities?.[0];
+    if (!newest || newest.id === latestActIdRef.current) return;
+    latestActIdRef.current = newest.id;
+
+    if (newest.actor !== data.profile.activeUser) {
+      setLiveToast(newest);
+      const timer = setTimeout(() => setLiveToast(null), 5000);
+
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          navigator.serviceWorker?.getRegistration().then((reg) => {
+            if (reg) {
+              reg.showNotification(`${newest.actorName} · ${newest.title}`, {
+                body: newest.detail,
+                icon: './icon-192.png',
+                badge: './icon-192.png',
+              });
+            } else {
+              new Notification(`${newest.actorName} · ${newest.title}`, {
+                body: newest.detail,
+                icon: './icon-192.png',
+              });
+            }
+          });
+        } catch {
+          // ignore notification permission restrictions
+        }
+      }
+      return () => clearTimeout(timer);
+    }
+  }, [data.activities, data.profile.activeUser]);
+
+  const unreadNotifications = (() => {
+    const acts = data.activities || [];
+    if (acts.length === 0) return 0;
+    if (!lastSeenActivityId) {
+      return acts.filter((a) => a.actor !== data.profile.activeUser).length;
+    }
+    const idx = acts.findIndex((a) => a.id === lastSeenActivityId);
+    const newer = idx === -1 ? acts : acts.slice(0, idx);
+    return newer.filter((a) => a.actor !== data.profile.activeUser).length;
+  })();
+
+  const openNotificationsDrawer = () => {
+    const newestId = data.activities?.[0]?.id || '';
+    if (newestId) {
+      setLastSeenActivityId(newestId);
+      try {
+        localStorage.setItem('scuderia_last_seen_act', newestId);
+      } catch {
+        // ignore
+      }
+    }
+    setShowNotifications(true);
+  };
+
+  const jumpToActivity = (type: ActivityType) => {
+    if (type === 'chat') setShowChat(true);
+    else if (type === 'event') setActiveTab('calendar');
+    else if (type === 'task') {
+      setTasksMode('tasks');
+      setActiveTab('tasks');
+    } else if (type === 'restock') setActiveTab('restock');
+    else if (type === 'expense') setShowExpenses(true);
+    else if (type === 'memory') setShowMemories(true);
+  };
   const [showOnboarding, setShowOnboarding] = useState(() => {
     try {
       return localStorage.getItem('scuderia_onboarding_done') !== '1';
@@ -144,16 +226,64 @@ export default function App() {
       style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
     >
       <main className="w-full max-w-md min-h-screen relative">
+        {/* Minimalist Live Partner Notification Toast */}
+        {liveToast && (
+          <div
+            className="fixed left-0 right-0 z-50 flex justify-center px-4 pointer-events-none"
+            style={{ top: 'calc(0.75rem + max(env(safe-area-inset-top, 0px), var(--native-top-inset, 0px)))' }}
+          >
+            <button
+              onClick={() => {
+                const t = liveToast.type;
+                setLiveToast(null);
+                jumpToActivity(t);
+              }}
+              className="pointer-events-auto w-full max-w-md p-3 rounded-3xl flex items-center gap-3 text-left backdrop-blur-md transition active:scale-[0.98]"
+              style={{
+                backgroundColor: 'var(--surface)',
+                border: '1px solid var(--primary)',
+                boxShadow: '0 14px 36px -8px rgba(0,0,0,0.28)',
+              }}
+            >
+              <img
+                src="./icon-192.png"
+                alt="Scuderia"
+                className="w-9 h-9 rounded-xl shrink-0 border"
+                style={{ borderColor: 'var(--border)' }}
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-extrabold truncate" style={{ color: 'var(--primary)' }}>
+                  {liveToast.actorName} · {liveToast.title}
+                </p>
+                <p className="text-xs truncate mt-0.5" style={{ color: 'var(--text)' }}>
+                  {liveToast.detail}
+                </p>
+              </div>
+              <span
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLiveToast(null);
+                }}
+                className="p-1.5 rounded-full opacity-60"
+              >
+                <X className="w-3.5 h-3.5" />
+              </span>
+            </button>
+          </div>
+        )}
+
         {activeTab === 'home' && (
           <HomeScreen
             data={data}
             resolvedDark={resolvedDark}
+            unreadNotifications={unreadNotifications}
             onNavigate={(tab) => {
               if (tab === 'tasks') setTasksMode('tasks');
               setActiveTab(tab);
             }}
             onOpenKids={() => setShowKids(true)}
             onOpenChat={() => setShowChat(true)}
+            onOpenNotifications={openNotificationsDrawer}
             onOpenSettings={() => setShowSettings(true)}
             onOpenExpenses={() => setShowExpenses(true)}
             onSetTheme={store.setTheme}
@@ -175,6 +305,7 @@ export default function App() {
             data={data}
             initialMode={tasksMode}
             onAddTask={store.addTask}
+            onUpdateTask={store.updateTask}
             onToggleTask={store.toggleTask}
             onDeleteTask={store.deleteTask}
             onAddBill={store.addBill}
@@ -189,6 +320,7 @@ export default function App() {
             data={data}
             hasGoogleToken={cloud.hasGoogleToken}
             onAddEvent={store.addEvent}
+            onUpdateEvent={store.updateEvent}
             onMergeGoogleEvents={store.mergeGoogleEvents}
             onDeleteEvent={store.deleteEvent}
             onToggleReminder={store.toggleEventReminder}
@@ -218,6 +350,7 @@ export default function App() {
               setInitialRecipeId(null);
               setShowRecipes(true);
             }}
+            onOpenMemories={() => setShowMemories(true)}
           />
         )}
 
@@ -339,6 +472,23 @@ export default function App() {
             onSendIngredientsToRestock={(ings, cat) =>
               store.addIngredientsToRestock(ings, cat)
             }
+          />
+        )}
+
+        {showMemories && (
+          <MemoriesDrawer
+            data={data}
+            onClose={() => setShowMemories(false)}
+            onAddMemory={store.addMemory}
+            onDeleteMemory={store.deleteMemory}
+          />
+        )}
+
+        {showNotifications && (
+          <NotificationsDrawer
+            data={data}
+            onClose={() => setShowNotifications(false)}
+            onJump={jumpToActivity}
           />
         )}
 

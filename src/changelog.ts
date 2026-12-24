@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.4';
+export const APP_VERSION = '1.0.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,16 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.0.0',
+    date: '24 Dec 2026',
+    highlights: [
+      'Live Partner Notifications: minimalist top alert toast + Bell icon unread feed + device alerts for new chats, events, chores, groceries & memories!',
+      'Memories Gallery (More → Memories): save anniversary, milestone, travel & family photos with lightbox view',
+      'Profile Pictures & Home Cover Banner: upload couple avatars & a custom Home header photo in Settings',
+      'Editable Calendar Events & Tasks: tap the pencil icon to edit any event or chore without deleting it!',
+    ],
+  },
   {
     version: '0.9.4',
     date: '23 Dec 2026',

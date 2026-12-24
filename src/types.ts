@@ -137,10 +137,48 @@ export interface MoodState {
   husband: { emoji: string; label: string };
 }
 
+export type MemoryTag =
+  | 'Anniversary'
+  | 'Milestones'
+  | 'Travel'
+  | 'Date Night'
+  | 'Family';
+
+export interface MemoryItem {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  tag: MemoryTag;
+  caption?: string;
+  imageDataUrl: string;
+  addedBy: PartnerRole;
+}
+
+export type ActivityType =
+  | 'chat'
+  | 'event'
+  | 'task'
+  | 'restock'
+  | 'expense'
+  | 'memory';
+
+export interface ActivityNotification {
+  id: string;
+  type: ActivityType;
+  actor: PartnerRole;
+  actorName: string;
+  title: string;
+  detail: string;
+  createdAt: string; // ISO timestamp
+}
+
 export interface HouseholdProfile {
   appName: string;
   wifeName: string;
   husbandName: string;
+  wifeAvatar?: string;
+  husbandAvatar?: string;
+  homeBanner?: string;
   activeUser: PartnerRole;
   togetherSince: string; // YYYY-MM-DD
   currency: string;
@@ -180,6 +218,8 @@ export interface HouseholdData {
   members: FamilyMember[];
   recipes: RecipeItem[];
   mealPlan: Record<string, DayMealPlan>; // key: YYYY-MM-DD
+  memories: MemoryItem[];
+  activities: ActivityNotification[];
   messages: PartnerMessage[];
   moods: MoodState;
 }

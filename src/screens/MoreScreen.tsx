@@ -24,6 +24,7 @@ interface MoreScreenProps {
   onOpenSettings: () => void;
   onOpenMealPlanner: () => void;
   onOpenRecipes: () => void;
+  onOpenMemories: () => void;
 }
 
 interface ModuleTile {
@@ -46,6 +47,7 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({
   onOpenSettings,
   onOpenMealPlanner,
   onOpenRecipes,
+  onOpenMemories,
 }) => {
   const [previewMsg, setPreviewMsg] = useState<string | null>(null);
 
@@ -159,11 +161,12 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({
     {
       id: 'memories',
       title: 'Memories',
-      desc: 'Private family photo journal',
+      desc: `${(data.memories || []).length} saved anniversary & family photos`,
       iconBg: 'rgba(168, 85, 247, 0.14)',
       iconColor: '#a855f7',
       Icon: Camera,
-      badge: 'Phase 4',
+      badge: 'Active',
+      action: onOpenMemories,
     },
   ];
 

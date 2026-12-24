@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Bell,
   Check,
   ChevronRight,
   Heart,
@@ -12,7 +13,6 @@ import {
   Settings,
   Star,
   Sun,
-  UserRound,
   X,
 } from 'lucide-react';
 import { CoupleMascot, HeroMascot } from '../components/ThemeMascots';
@@ -29,9 +29,11 @@ import {
 interface HomeScreenProps {
   data: HouseholdData;
   resolvedDark: boolean;
+  unreadNotifications: number;
   onNavigate: (tab: TabId) => void;
   onOpenKids: () => void;
   onOpenChat: () => void;
+  onOpenNotifications: () => void;
   onOpenSettings: () => void;
   onOpenExpenses: () => void;
   onSetTheme: (theme: ThemeId) => void;
@@ -52,14 +54,15 @@ const MOOD_PRESETS = [
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   data,
   resolvedDark,
+  unreadNotifications,
   onNavigate,
   onOpenKids,
   onOpenChat,
+  onOpenNotifications,
   onOpenSettings,
   onOpenExpenses,
   onSetTheme,
   onSetAppearance,
-  onSwitchUser,
   onSendQuickPing,
   onSetMood,
 }) => {
@@ -143,8 +146,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   return (
     <div className="pb-28">
-      {/* Hero Header */}
-      <div className="hero-gradient px-5 pb-6 rounded-b-[32px] safe-top-hero">
+      {/* Hero Header (with optional custom Home Cover Banner) */}
+      <div className="hero-gradient px-5 pb-6 rounded-b-[32px] safe-top-hero relative overflow-hidden">
+        {profile.homeBanner && (
+          <>
+            <img
+              src={profile.homeBanner}
+              alt="Home cover"
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.52) 65%, var(--bg) 100%)',
+              }}
+            />
+          </>
+        )}
+        <div className="relative z-10">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             {profile.kidsEnabled && firstKid && (
@@ -177,6 +197,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             >
               <Palette className="w-3.5 h-3.5" />
               <span>{themeCfg.shortName}</span>
+            </button>
+            <button
+              onClick={onOpenNotifications}
+              aria-label="Open Notifications"
+              className="relative w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition active:scale-95"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.22)',
+                color: 'var(--hero-text)',
+              }}
+            >
+              <Bell className="w-4 h-4" />
+              {unreadNotifications > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-extrabold flex items-center justify-center">
+                  {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                </span>
+              )}
             </button>
             <button
               onClick={onOpenSettings}
@@ -248,6 +284,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <X className="w-4 h-4" />
             </button>
           )}
+        </div>
         </div>
       </div>
 
@@ -342,7 +379,50 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {profile.wifeName}: {wifeDone} · {profile.husbandName}: {husbandDone} done
               </p>
             </div>
-            <CoupleMascot theme={data.theme} className="w-24 h-16 shrink-0" />
+            {profile.wifeAvatar || profile.husbandAvatar ? (
+              <div className="flex items-center -space-x-3 shrink-0 pt-1">
+                {profile.wifeAvatar ? (
+                  <img
+                    src={profile.wifeAvatar}
+                    alt={profile.wifeName}
+                    className="w-12 h-12 rounded-full object-cover border-2 shadow-sm"
+                    style={{ borderColor: 'var(--surface)' }}
+                  />
+                ) : (
+                  <div
+                    className="w-12 h-12 rounded-full flex items-center justify-center text-sm font-extrabold border-2"
+                    style={{
+                      backgroundColor: 'var(--primary-soft)',
+                      color: 'var(--primary)',
+                      borderColor: 'var(--surface)',
+                    }}
+                  >
+                    {profile.wifeName.slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                {profile.husbandAvatar ? (
+                  <img
+                    src={profile.husbandAvatar}
+                    alt={profile.husbandName}
+                    className="w-12 h-12 rounded-full object-cover border-2 shadow-sm"
+                    style={{ borderColor: 'var(--surface)' }}
+                  />
+                ) : (
+                  <div
+                    className="w-12 h-12 rounded-full flex items-center justify-center text-sm font-extrabold border-2"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent)',
+                      borderColor: 'var(--surface)',
+                    }}
+                  >
+                    {profile.husbandName.slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <CoupleMascot theme={data.theme} className="w-24 h-16 shrink-0" />
+            )}
           </div>
 
           {/* Weekly Streak Strip */}

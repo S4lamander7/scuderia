@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import {
   Baby,
+  Camera,
   Check,
   Cloud,
   Copy,
   History,
+  Image as ImageIcon,
   LogIn,
   LogOut,
   Monitor,
@@ -24,6 +26,7 @@ import {
 } from 'lucide-react';
 import { APP_VERSION, CHANGELOG } from '../changelog';
 import { CloudSyncState } from '../hooks/useCloudSync';
+import { compressImageFile } from '../lib/imageUtils';
 import { DatePickerField } from './DatePickerField';
 import { calcAgeLabel } from '../store/useHouseholdStore';
 import { THEME_ORDER, THEMES } from '../themes';
@@ -888,6 +891,116 @@ export const SettingsDrawer: React.FC<{
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        {/* Profile Pictures & Home Banner */}
+        <div className="space-y-2.5">
+          <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            Profile Photos & Home Banner
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(
+              [
+                { key: 'wifeAvatar', label: profile.wifeName, current: profile.wifeAvatar },
+                { key: 'husbandAvatar', label: profile.husbandName, current: profile.husbandAvatar },
+              ] as const
+            ).map((item) => (
+              <div
+                key={item.key}
+                className="p-3 rounded-2xl flex items-center gap-2.5"
+                style={{ backgroundColor: 'var(--surface-soft)' }}
+              >
+                <label className="relative w-11 h-11 rounded-full overflow-hidden shrink-0 cursor-pointer flex items-center justify-center border"
+                  style={{ borderColor: 'var(--primary)', backgroundColor: 'var(--surface)' }}
+                >
+                  {item.current ? (
+                    <img src={item.current} alt={item.label} className="w-full h-full object-cover" />
+                  ) : (
+                    <Camera className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const url = await compressImageFile(f, 320, 0.8);
+                      onUpdateProfile({ [item.key]: url });
+                    }}
+                    className="hidden"
+                  />
+                </label>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-extrabold truncate">{item.label}</p>
+                  {item.current ? (
+                    <button
+                      onClick={() => onUpdateProfile({ [item.key]: undefined })}
+                      className="text-[10px] font-bold"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      Remove photo
+                    </button>
+                  ) : (
+                    <p className="text-[10px]" style={{ color: 'var(--primary)' }}>
+                      Tap icon to add
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div
+            className="p-3 rounded-2xl flex items-center justify-between gap-3"
+            style={{ backgroundColor: 'var(--surface-soft)' }}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
+                className="w-12 h-9 rounded-xl overflow-hidden shrink-0 flex items-center justify-center"
+                style={{ backgroundColor: 'var(--primary-soft)', color: 'var(--primary)' }}
+              >
+                {profile.homeBanner ? (
+                  <img src={profile.homeBanner} alt="Banner" className="w-full h-full object-cover" />
+                ) : (
+                  <ImageIcon className="w-4 h-4" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold">Home Cover Banner</p>
+                <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  Photo behind your Home header
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {profile.homeBanner && (
+                <button
+                  onClick={() => onUpdateProfile({ homeBanner: undefined })}
+                  className="text-[11px] font-bold px-2.5 py-1.5 rounded-full"
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
+                >
+                  Clear
+                </button>
+              )}
+              <label
+                className="text-[11px] font-bold px-3 py-1.5 rounded-full cursor-pointer"
+                style={{ backgroundColor: 'var(--primary-soft)', color: 'var(--primary)' }}
+              >
+                {profile.homeBanner ? 'Change' : 'Upload'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const url = await compressImageFile(f, 1080, 0.78);
+                    onUpdateProfile({ homeBanner: url });
+                  }}
+                  className="hidden"
+                />
+              </label>
+            </div>
           </div>
         </div>
 

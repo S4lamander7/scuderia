@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Home,
+  Pencil,
   Plus,
   Receipt,
   Repeat,
@@ -30,6 +31,7 @@ interface TasksScreenProps {
   data: HouseholdData;
   initialMode?: 'tasks' | 'bills';
   onAddTask: (task: Omit<TaskItem, 'id'>) => void;
+  onUpdateTask: (id: string, patch: Partial<TaskItem>) => void;
   onToggleTask: (id: string) => void;
   onDeleteTask: (id: string) => void;
   onAddBill: (bill: Omit<BillItem, 'id'>) => void;
@@ -54,6 +56,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
   data,
   initialMode = 'tasks',
   onAddTask,
+  onUpdateTask,
   onToggleTask,
   onDeleteTask,
   onAddBill,
@@ -69,8 +72,9 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
     done: true,
   });
 
-  // New Task modal state
+  // New / Edit Task modal state
   const [showNewTask, setShowNewTask] = useState(false);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [assignee, setAssignee] = useState<PartnerRole | 'both'>('husband');
   const [dueDate, setDueDate] = useState(formatDateStr(new Date()));
@@ -145,9 +149,44 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
     }
   };
 
+  const openNewTaskModal = () => {
+    setEditingTaskId(null);
+    setTitle('');
+    setAssignee('husband');
+    setDueDate(selectedDate);
+    setNote('');
+    setCategory('home');
+    setRecurrence('none');
+    setShowNewTask(true);
+  };
+
+  const openEditTaskModal = (task: TaskItem) => {
+    setEditingTaskId(task.id);
+    setTitle(task.title);
+    setAssignee(task.assignee);
+    setDueDate(task.dueDate);
+    setNote(task.note || '');
+    setCategory(task.category);
+    setRecurrence(task.recurrence);
+    setShowNewTask(true);
+  };
+
   const handleSaveTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+    if (editingTaskId) {
+      onUpdateTask(editingTaskId, {
+        title: title.trim(),
+        assignee,
+        dueDate,
+        note: note.trim() || undefined,
+        category,
+        recurrence,
+      });
+      setEditingTaskId(null);
+      setShowNewTask(false);
+      return;
+    }
     onAddTask({
       title: title.trim(),
       assignee,
@@ -272,7 +311,15 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
         )}
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => openEditTaskModal(task)}
+          className="p-2 rounded-full transition"
+          style={{ color: 'var(--primary)' }}
+          aria-label="Edit task"
+        >
+          <Pencil className="w-3.5 h-3.5" />
+        </button>
         <button
           onClick={() => onDeleteTask(task.id)}
           className="p-2 rounded-full opacity-55 hover:opacity-100 transition"
@@ -407,10 +454,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
                   : `${progressPct}% completed`}
               </p>
               <button
-                onClick={() => {
-                  setDueDate(selectedDate);
-                  setShowNewTask(true);
-                }}
+                onClick={openNewTaskModal}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold bg-white transition active:scale-95"
                 style={{ color: 'var(--primary)' }}
               >
@@ -729,7 +773,9 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
             }}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold">New Task</h3>
+              <h3 className="text-lg font-extrabold">
+                {editingTaskId ? 'Edit Task' : 'New Task'}
+              </h3>
               <button
                 type="button"
                 onClick={() => setShowNewTask(false)}
@@ -833,7 +879,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
                 color: 'var(--primary-text)',
               }}
             >
-              Add Task
+              {editingTaskId ? 'Save Changes' : 'Add Task'}
             </button>
           </form>
         </div>

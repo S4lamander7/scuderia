@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Heart,
   Home,
+  Pencil,
   Plus,
   RefreshCw,
   Sparkles,
@@ -28,6 +29,7 @@ interface CalendarScreenProps {
   data: HouseholdData;
   hasGoogleToken: boolean;
   onAddEvent: (ev: Omit<CalendarEvent, 'id'>) => void;
+  onUpdateEvent: (id: string, patch: Partial<CalendarEvent>) => void;
   onMergeGoogleEvents: (events: Omit<CalendarEvent, 'id'>[]) => void;
   onDeleteEvent: (id: string) => void;
   onToggleReminder: (id: string) => void;
@@ -40,6 +42,7 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
   data,
   hasGoogleToken,
   onAddEvent,
+  onUpdateEvent,
   onMergeGoogleEvents,
   onDeleteEvent,
   onToggleReminder,
@@ -54,6 +57,7 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
   const [calToast, setCalToast] = useState<string | null>(null);
 
   const [showNew, setShowNew] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(selectedDate);
   const [time, setTime] = useState('10:00');
@@ -152,9 +156,46 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
     setTimeout(() => setCalToast(null), 3000);
   };
 
+  const openCreateModal = () => {
+    setEditingId(null);
+    setTitle('');
+    setDate(selectedDate);
+    setTime('10:00');
+    setLocation('');
+    setNotes('');
+    setCategory('kids');
+    setShowNew(true);
+  };
+
+  const openEditModal = (ev: CalendarEvent) => {
+    setEditingId(ev.id);
+    setTitle(ev.title);
+    setDate(ev.date);
+    setTime(ev.time);
+    setLocation(ev.location || '');
+    setNotes(ev.notes || '');
+    setCategory(ev.category);
+    setShowNew(true);
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+
+    if (editingId) {
+      onUpdateEvent(editingId, {
+        title: title.trim(),
+        date,
+        time,
+        location: location.trim() || undefined,
+        notes: notes.trim() || undefined,
+        category,
+      });
+      setEditingId(null);
+      setShowNew(false);
+      return;
+    }
+
     const baseEvent: Omit<CalendarEvent, 'id'> = {
       title: title.trim(),
       date,
@@ -208,10 +249,7 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
             </button>
           )}
           <button
-            onClick={() => {
-              setDate(selectedDate);
-              setShowNew(true);
-            }}
+            onClick={openCreateModal}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-extrabold transition active:scale-95"
             style={{
               backgroundColor: 'var(--primary)',
@@ -338,13 +376,27 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
                   )}
                   {ev.notes && <p className="text-xs mt-1">{ev.notes}</p>}
                 </div>
-                <button
-                  onClick={() => onDeleteEvent(ev.id)}
-                  className="p-2 rounded-full opacity-55 hover:opacity-100"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => openEditModal(ev)}
+                    className="p-2 rounded-full transition active:scale-90"
+                    style={{
+                      backgroundColor: 'var(--primary-soft)',
+                      color: 'var(--primary)',
+                    }}
+                    aria-label="Edit event"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => onDeleteEvent(ev.id)}
+                    className="p-2 rounded-full opacity-55 hover:opacity-100"
+                    style={{ color: 'var(--text-muted)' }}
+                    aria-label="Delete event"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               <div
@@ -412,7 +464,9 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
             }}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold">New Event</h3>
+              <h3 className="text-lg font-extrabold">
+                {editingId ? 'Edit Event' : 'New Event'}
+              </h3>
               <button
                 type="button"
                 onClick={() => setShowNew(false)}
@@ -498,7 +552,7 @@ export const CalendarScreen: React.FC<CalendarScreenProps> = ({
                 color: 'var(--primary-text)',
               }}
             >
-              Save Event
+              {editingId ? 'Save Changes' : 'Save Event'}
             </button>
           </form>
         </div>

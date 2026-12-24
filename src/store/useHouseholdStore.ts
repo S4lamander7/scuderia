@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
+  ActivityNotification,
+  ActivityType,
   AppearanceMode,
   BillItem,
   CalendarEvent,
@@ -9,6 +11,7 @@ import {
   HouseholdProfile,
   MedLogEntry,
   MealSlot,
+  MemoryItem,
   PartnerRole,
   PlannedMeal,
   RecipeItem,
@@ -246,6 +249,8 @@ export const createInitialData = (): HouseholdData => ({
       lunch: { recipeId: 'rec1', customTitle: 'Mee Wantan Kicap' },
     },
   },
+  memories: [],
+  activities: [],
   messages: [
     {
       id: 'msg1',
@@ -273,6 +278,8 @@ export function useHouseholdStore() {
             ...parsed,
             recipes: parsed.recipes || defaults.recipes,
             mealPlan: parsed.mealPlan || defaults.mealPlan,
+            memories: parsed.memories || [],
+            activities: parsed.activities || [],
           };
         }
       }
@@ -299,25 +306,73 @@ export function useHouseholdStore() {
   const updateProfile = (patch: Partial<HouseholdProfile>) =>
     setData((prev) => ({ ...prev, profile: { ...prev.profile, ...patch } }));
 
+  const makeActivity = (
+    prev: HouseholdData,
+    type: ActivityType,
+    title: string,
+    detail: string,
+    actorOverride?: PartnerRole
+  ): ActivityNotification[] => {
+    const actor = actorOverride || prev.profile.activeUser;
+    const actorName =
+      actor === 'wife' ? prev.profile.wifeName : prev.profile.husbandName;
+    const entry: ActivityNotification = {
+      id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type,
+      actor,
+      actorName,
+      title,
+      detail,
+      createdAt: new Date().toISOString(),
+    };
+    return [entry, ...(prev.activities || [])].slice(0, 40);
+  };
+
   const addTask = (task: Omit<TaskItem, 'id'>) =>
     setData((prev) => ({
       ...prev,
       tasks: [{ ...task, id: `t_${Date.now()}` }, ...prev.tasks],
+      activities: makeActivity(
+        prev,
+        'task',
+        'New chore added',
+        `${task.title} (due ${task.dueDate})`
+      ),
+    }));
+
+  const updateTask = (id: string, patch: Partial<TaskItem>) =>
+    setData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+      activities: makeActivity(
+        prev,
+        'task',
+        'Chore updated',
+        patch.title || prev.tasks.find((t) => t.id === id)?.title || 'Task edited'
+      ),
     }));
 
   const toggleTask = (id: string) =>
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) =>
-        t.id === id
-          ? {
-              ...t,
-              done: !t.done,
-              completedAt: !t.done ? todayStr() : undefined,
-            }
-          : t
-      ),
-    }));
+    setData((prev) => {
+      const target = prev.tasks.find((t) => t.id === id);
+      const nextDone = target ? !target.done : true;
+      return {
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                done: nextDone,
+                completedAt: nextDone ? todayStr() : undefined,
+              }
+            : t
+        ),
+        activities:
+          target && nextDone
+            ? makeActivity(prev, 'task', 'Chore completed ✓', target.title)
+            : prev.activities || [],
+      };
+    });
 
   const deleteTask = (id: string) =>
     setData((prev) => ({
@@ -374,6 +429,12 @@ export function useHouseholdStore() {
     setData((prev) => ({
       ...prev,
       expenses: [{ ...expense, id: `ex_${Date.now()}` }, ...prev.expenses],
+      activities: makeActivity(
+        prev,
+        'expense',
+        'New expense logged',
+        `${expense.title} · ${prev.profile.currency} ${expense.amount.toFixed(2)}`
+      ),
     }));
 
   const deleteExpense = (id: string) =>
@@ -386,6 +447,12 @@ export function useHouseholdStore() {
     setData((prev) => ({
       ...prev,
       restock: [{ ...item, id: `r_${Date.now()}` }, ...prev.restock],
+      activities: makeActivity(
+        prev,
+        'restock',
+        'Added to Restock',
+        `${item.name} (${item.qty})`
+      ),
     }));
 
   const updateRestock = (id: string, patch: Partial<RestockItem>) =>
@@ -410,6 +477,24 @@ export function useHouseholdStore() {
     setData((prev) => ({
       ...prev,
       events: [{ ...ev, id: `e_${Date.now()}` }, ...prev.events],
+      activities: makeActivity(
+        prev,
+        'event',
+        'New calendar event',
+        `${ev.title} · ${ev.date} ${ev.time}`
+      ),
+    }));
+
+  const updateEvent = (id: string, patch: Partial<CalendarEvent>) =>
+    setData((prev) => ({
+      ...prev,
+      events: prev.events.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+      activities: makeActivity(
+        prev,
+        'event',
+        'Event updated',
+        patch.title || prev.events.find((e) => e.id === id)?.title || 'Event edited'
+      ),
     }));
 
   const deleteEvent = (id: string) =>
@@ -441,6 +526,25 @@ export function useHouseholdStore() {
         },
         ...prev.messages,
       ],
+      activities: makeActivity(prev, 'chat', 'New message', text, from),
+    }));
+
+  const addMemory = (memory: Omit<MemoryItem, 'id'>) =>
+    setData((prev) => ({
+      ...prev,
+      memories: [{ ...memory, id: `memp_${Date.now()}` }, ...(prev.memories || [])],
+      activities: makeActivity(
+        prev,
+        'memory',
+        'New memory added',
+        `${memory.title} (${memory.tag})`
+      ),
+    }));
+
+  const deleteMemory = (id: string) =>
+    setData((prev) => ({
+      ...prev,
+      memories: (prev.memories || []).filter((m) => m.id !== id),
     }));
 
   const setMood = (role: PartnerRole, emoji: string, label: string) =>
@@ -583,6 +687,7 @@ export function useHouseholdStore() {
     setAppearance,
     updateProfile,
     addTask,
+    updateTask,
     toggleTask,
     deleteTask,
     payBill,
@@ -596,9 +701,12 @@ export function useHouseholdStore() {
     deleteRestock,
     clearCheckedRestock,
     addEvent,
+    updateEvent,
     deleteEvent,
     toggleEventReminder,
     sendMessage,
+    addMemory,
+    deleteMemory,
     setMood,
     addMember,
     updateMember,
