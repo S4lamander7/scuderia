@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.3';
+export const APP_VERSION = '1.3.4';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.3.4',
+    date: '24 Dec 2026',
+    highlights: [
+      'Smart Tasks & Chores (Todoist style): split cleanly into Overdue (with 1-tap Move to Today), Today, Coming up (strictly future dates) & Done!',
+      'Real recurring chores: ticking off a Daily, Weekly, or Monthly chore automatically schedules the next cycle from today and counts toward Day\'s Progress!',
+    ],
+  },
   {
     version: '1.3.3',
     date: '24 Dec 2026',

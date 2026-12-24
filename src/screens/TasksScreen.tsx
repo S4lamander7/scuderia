@@ -68,8 +68,11 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
   useEffect(() => {
     setMode(initialMode);
   }, [initialMode]);
-  const [selectedDate, setSelectedDate] = useState(formatDateStr(new Date()));
+  const todayIso = formatDateStr(new Date());
+  const [selectedDate, setSelectedDate] = useState(todayIso);
+  const [taskToast, setTaskToast] = useState<string | null>(null);
   const [openSections, setOpenSections] = useState({
+    overdue: true,
     today: true,
     upcoming: true,
     done: true,
@@ -116,20 +119,59 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
     return list;
   }, [data.tasks]);
 
+  const overdueTasks = data.tasks
+    .filter((t) => !t.done && t.dueDate < todayIso && t.dueDate !== selectedDate)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
   const selectedDayTasks = data.tasks.filter(
     (t) => !t.done && t.dueDate === selectedDate
   );
-  const upcomingTasks = data.tasks.filter(
-    (t) => !t.done && t.dueDate !== selectedDate
-  );
-  const doneTasks = data.tasks.filter((t) => t.done);
 
-  const selectedTotal = data.tasks.filter((t) => t.dueDate === selectedDate);
-  const selectedDoneCount = selectedTotal.filter((t) => t.done).length;
+  // Strictly future tasks (never mix overdue past tasks into Coming up!)
+  const upcomingTasks = data.tasks
+    .filter((t) => !t.done && t.dueDate > todayIso && t.dueDate !== selectedDate)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+  // Show completed one-off tasks + recurring chores completed today!
+  const doneTasks = data.tasks.filter(
+    (t) => t.done || (t.recurrence !== 'none' && t.completedAt === todayIso)
+  );
+
+  const selectedDoneCount =
+    selectedDate === todayIso
+      ? data.tasks.filter((t) => t.completedAt === todayIso).length
+      : data.tasks.filter((t) => t.dueDate === selectedDate && t.done).length;
+  const selectedTotalCount = selectedDayTasks.length + selectedDoneCount;
   const progressPct =
-    selectedTotal.length === 0
+    selectedTotalCount === 0
       ? 0
-      : Math.round((selectedDoneCount / selectedTotal.length) * 100);
+      : Math.round((selectedDoneCount / selectedTotalCount) * 100);
+
+  const formatFriendlyDate = (iso: string) => {
+    if (iso === todayIso) return 'Today';
+    const d1 = new Date(`${todayIso}T00:00:00`);
+    const d2 = new Date(`${iso}T00:00:00`);
+    const diff = Math.round((d2.getTime() - d1.getTime()) / 86400000);
+    if (diff === -1) return 'Yesterday';
+    if (diff < -1) return `${Math.abs(diff)}d ago`;
+    if (diff === 1) return 'Tomorrow';
+    if (diff > 1 && diff <= 7) return `In ${diff}d`;
+    return d2.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  };
+
+  const handleToggleWithToast = (task: TaskItem) => {
+    if (task.recurrence !== 'none' && !task.done) {
+      const nextLabel =
+        task.recurrence === 'daily'
+          ? 'Tomorrow'
+          : task.recurrence === 'weekly'
+            ? 'next week'
+            : 'next month';
+      setTaskToast(`✓ ${task.title} done! Next due: ${nextLabel}`);
+      setTimeout(() => setTaskToast(null), 2200);
+    }
+    onToggleTask(task.id);
+  };
 
   const assigneeName = (a: TaskItem['assignee']) => {
     if (a === 'wife') return data.profile.wifeName;
@@ -264,87 +306,121 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
     .filter((b) => b.paid)
     .reduce((s, b) => s + b.amount, 0);
 
-  const renderTaskCard = (task: TaskItem) => (
-    <div
-      key={task.id}
-      className="card-surface rounded-3xl p-4 flex items-center gap-3.5 transition"
-    >
-      <div
-        className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
-        style={{
-          backgroundColor: 'var(--primary-soft)',
-          color: 'var(--primary)',
-        }}
-      >
-        {renderCategoryIcon(task.category)}
-      </div>
+  const renderTaskCard = (task: TaskItem, options?: { isOverdue?: boolean; isDoneView?: boolean }) => {
+    const isRecurringDoneToday =
+      options?.isDoneView && task.recurrence !== 'none' && task.completedAt === todayIso;
+    const isStruck = task.done || isRecurringDoneToday;
 
-      <div className="flex-1 min-w-0">
-        <p
-          className={`text-sm font-bold leading-snug ${
-            task.done ? 'line-through opacity-55' : ''
-          }`}
-        >
-          {task.title}
-        </p>
+    return (
+      <div
+        key={`${task.id}_${options?.isDoneView ? 'done' : 'active'}`}
+        className="card-surface rounded-3xl p-4 flex items-center gap-3.5 transition"
+      >
         <div
-          className="flex items-center gap-1.5 text-xs mt-0.5 flex-wrap"
-          style={{ color: 'var(--text-muted)' }}
+          className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+          style={{
+            backgroundColor: options?.isOverdue
+              ? 'rgba(239, 68, 68, 0.12)'
+              : 'var(--primary-soft)',
+            color: options?.isOverdue ? '#ef4444' : 'var(--primary)',
+          }}
         >
-          <span className="font-semibold">{assigneeName(task.assignee)}</span>
-          <span>·</span>
-          <span>{task.dueDate}</span>
-          {task.recurrence !== 'none' && (
+          {renderCategoryIcon(task.category)}
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <p
+            className={`text-sm font-bold leading-snug ${
+              isStruck ? 'line-through opacity-55' : ''
+            }`}
+          >
+            {task.title}
+          </p>
+          <div
+            className="flex items-center gap-1.5 text-xs mt-0.5 flex-wrap"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <span className="font-semibold">{assigneeName(task.assignee)}</span>
+            <span>·</span>
             <span
-              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold"
+              className={options?.isOverdue ? 'font-bold' : ''}
+              style={{ color: options?.isOverdue ? '#ef4444' : undefined }}
+            >
+              {isRecurringDoneToday
+                ? `Done today · next ${formatFriendlyDate(task.dueDate)}`
+                : formatFriendlyDate(task.dueDate)}
+            </span>
+            {task.recurrence !== 'none' && (
+              <span
+                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold"
+                style={{
+                  backgroundColor: 'var(--primary-soft)',
+                  color: 'var(--primary)',
+                }}
+              >
+                <Repeat className="w-2.5 h-2.5" />
+                {task.recurrence}
+              </span>
+            )}
+          </div>
+          {task.note && (
+            <p className="text-xs mt-1 truncate" style={{ color: 'var(--text-muted)' }}>
+              {task.note}
+            </p>
+          )}
+          {options?.isOverdue && (
+            <button
+              onClick={() => onUpdateTask(task.id, { dueDate: todayIso })}
+              className="mt-2 inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold transition active:scale-95"
               style={{
                 backgroundColor: 'var(--primary-soft)',
                 color: 'var(--primary)',
               }}
             >
-              <Repeat className="w-2.5 h-2.5" />
-              {task.recurrence}
-            </span>
+              Move to Today
+            </button>
           )}
         </div>
-        {task.note && (
-          <p className="text-xs mt-1 truncate" style={{ color: 'var(--text-muted)' }}>
-            {task.note}
-          </p>
-        )}
-      </div>
 
-      <div className="flex items-center gap-1">
-        <button
-          onClick={() => openEditTaskModal(task)}
-          className="p-2 rounded-full transition"
-          style={{ color: 'var(--primary)' }}
-          aria-label="Edit task"
-        >
-          <Pencil className="w-3.5 h-3.5" />
-        </button>
-        <button
-          onClick={() => onDeleteTask(task.id)}
-          className="p-2 rounded-full opacity-55 hover:opacity-100 transition"
-          style={{ color: 'var(--text-muted)' }}
-          aria-label="Delete task"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
-        <button
-          onClick={() => onToggleTask(task.id)}
-          className="w-7 h-7 rounded-full flex items-center justify-center border-2 transition active:scale-90"
-          style={{
-            borderColor: task.done ? 'var(--primary)' : 'var(--border)',
-            backgroundColor: task.done ? 'var(--primary)' : 'transparent',
-            color: 'var(--primary-text)',
-          }}
-        >
-          {task.done && <Check className="w-4 h-4 stroke-[3]" />}
-        </button>
+        <div className="flex items-center gap-1">
+          {!isRecurringDoneToday && (
+            <>
+              <button
+                onClick={() => openEditTaskModal(task)}
+                className="p-2 rounded-full transition"
+                style={{ color: 'var(--primary)' }}
+                aria-label="Edit task"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => onDeleteTask(task.id)}
+                className="p-2 rounded-full opacity-55 hover:opacity-100 transition"
+                style={{ color: 'var(--text-muted)' }}
+                aria-label="Delete task"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </>
+          )}
+          <button
+            onClick={() => {
+              if (isRecurringDoneToday) return;
+              handleToggleWithToast(task);
+            }}
+            className="w-7 h-7 rounded-full flex items-center justify-center border-2 transition active:scale-90"
+            style={{
+              borderColor: isStruck ? 'var(--primary)' : 'var(--border)',
+              backgroundColor: isStruck ? 'var(--primary)' : 'transparent',
+              color: 'var(--primary-text)',
+            }}
+          >
+            {isStruck && <Check className="w-4 h-4 stroke-[3]" />}
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="px-5 pb-28 space-y-5 safe-top-screen">
@@ -441,7 +517,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
             <div className="flex items-center justify-between text-sm font-bold">
               <span>Day&apos;s progress</span>
               <span>
-                {selectedDoneCount}/{selectedTotal.length}
+                {selectedDoneCount}/{selectedTotalCount}
               </span>
             </div>
             <div className="w-full h-2 rounded-full bg-white/25 mt-3 overflow-hidden">
@@ -452,7 +528,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
             </div>
             <div className="flex items-center justify-between mt-4 gap-2">
               <p className="text-xs font-medium opacity-90">
-                {selectedTotal.length === 0
+                {selectedTotalCount === 0
                   ? 'No tasks due this day yet'
                   : `${progressPct}% completed`}
               </p>
@@ -467,7 +543,56 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
             </div>
           </div>
 
-          {/* Selected Day Section */}
+          {taskToast && (
+            <div
+              className="rounded-2xl px-4 py-2.5 text-xs font-extrabold text-center"
+              style={{
+                backgroundColor: 'var(--primary-soft)',
+                color: 'var(--primary)',
+              }}
+            >
+              {taskToast}
+            </div>
+          )}
+
+          {/* Overdue Section (only shows when past-due tasks exist) */}
+          {overdueTasks.length > 0 && (
+            <section className="space-y-2.5">
+              <button
+                onClick={() =>
+                  setOpenSections((s) => ({ ...s, overdue: !s.overdue }))
+                }
+                className="w-full flex items-center justify-between"
+              >
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-extrabold" style={{ color: '#ef4444' }}>
+                    Overdue
+                  </h2>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-xs font-bold"
+                    style={{
+                      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                      color: '#ef4444',
+                    }}
+                  >
+                    {overdueTasks.length}
+                  </span>
+                </div>
+                {openSections.overdue ? (
+                  <ChevronUp className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+                ) : (
+                  <ChevronDown className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
+                )}
+              </button>
+              {openSections.overdue && (
+                <div className="space-y-2.5">
+                  {overdueTasks.map((t) => renderTaskCard(t, { isOverdue: true }))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Selected Day / Today Section */}
           <section className="space-y-2.5">
             <button
               onClick={() =>
@@ -476,7 +601,9 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
               className="w-full flex items-center justify-between"
             >
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-extrabold">Selected Day</h2>
+                <h2 className="text-base font-extrabold">
+                  {selectedDate === todayIso ? 'Today' : 'Selected Day'}
+                </h2>
                 <span
                   className="px-2 py-0.5 rounded-full text-xs font-bold"
                   style={{
@@ -500,12 +627,12 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
                 </p>
               ) : (
                 <div className="space-y-2.5">
-                  {selectedDayTasks.map(renderTaskCard)}
+                  {selectedDayTasks.map((t) => renderTaskCard(t))}
                 </div>
               ))}
           </section>
 
-          {/* Coming Up Section */}
+          {/* Coming Up Section (strictly future dates) */}
           <section className="space-y-2.5">
             <button
               onClick={() =>
@@ -538,7 +665,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
                 </p>
               ) : (
                 <div className="space-y-2.5">
-                  {upcomingTasks.map(renderTaskCard)}
+                  {upcomingTasks.map((t) => renderTaskCard(t))}
                 </div>
               ))}
           </section>
@@ -576,7 +703,7 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
                 </p>
               ) : (
                 <div className="space-y-2.5">
-                  {doneTasks.map(renderTaskCard)}
+                  {doneTasks.map((t) => renderTaskCard(t, { isDoneView: true }))}
                 </div>
               ))}
           </section>

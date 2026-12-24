@@ -30,6 +30,31 @@ const todayStr = () => {
   return `${y}-${m}-${day}`;
 };
 
+const advanceRecurrenceDate = (
+  dueDate: string,
+  recurrence: TaskItem['recurrence']
+): string => {
+  const today = todayStr();
+  // Always roll forward from at least today so overdue daily/weekly chores don't require double-ticking!
+  const baseIso = dueDate > today ? dueDate : today;
+  const [y, m, d] = baseIso.split('-').map((n) => parseInt(n, 10));
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  if (recurrence === 'daily') {
+    dt.setDate(dt.getDate() + 1);
+  } else if (recurrence === 'weekly') {
+    dt.setDate(dt.getDate() + 7);
+  } else if (recurrence === 'monthly') {
+    const origDay = dt.getDate();
+    dt.setMonth(dt.getMonth() + 1, 1);
+    const maxDay = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+    dt.setDate(Math.min(origDay, maxDay));
+  }
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+};
+
 const addDaysStr = (offset: number) => {
   const d = new Date();
   d.setDate(d.getDate() + offset);
@@ -355,7 +380,34 @@ export function useHouseholdStore() {
   const toggleTask = (id: string) =>
     setData((prev) => {
       const target = prev.tasks.find((t) => t.id === id);
-      const nextDone = target ? !target.done : true;
+      if (!target) return prev;
+      const today = todayStr();
+
+      // Style 1 (Todoist / Apple Reminders): Recurring chores roll forward cleanly to the next cycle on complete!
+      if (target.recurrence !== 'none' && !target.done) {
+        const nextDue = advanceRecurrenceDate(target.dueDate, target.recurrence);
+        return {
+          ...prev,
+          tasks: prev.tasks.map((t) =>
+            t.id === id
+              ? {
+                  ...t,
+                  done: false,
+                  dueDate: nextDue,
+                  completedAt: today,
+                }
+              : t
+          ),
+          activities: makeActivity(
+            prev,
+            'task',
+            'Chore completed ✓',
+            `${target.title} · next ${nextDue}`
+          ),
+        };
+      }
+
+      const nextDone = !target.done;
       return {
         ...prev,
         tasks: prev.tasks.map((t) =>
@@ -363,14 +415,13 @@ export function useHouseholdStore() {
             ? {
                 ...t,
                 done: nextDone,
-                completedAt: nextDone ? todayStr() : undefined,
+                completedAt: nextDone ? today : undefined,
               }
             : t
         ),
-        activities:
-          target && nextDone
-            ? makeActivity(prev, 'task', 'Chore completed ✓', target.title)
-            : prev.activities || [],
+        activities: nextDone
+          ? makeActivity(prev, 'task', 'Chore completed ✓', target.title)
+          : prev.activities || [],
       };
     });
 
