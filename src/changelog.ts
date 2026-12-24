@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.3.1';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.3.1',
+    date: '24 Dec 2026',
+    highlights: [
+      'First permanent Release-signed Android APK! All future APK updates will install directly on top without uninstalling or changing Google Sign-In SHA-1',
+      'Includes native Android Back gesture fix for Chat & drawers, Apex ∞-style full-page swipe pager, swipe-to-dismiss alerts & TikTok-style in-app-only banners',
+    ],
+  },
   {
     version: '1.3.0',
     date: '24 Dec 2026',
