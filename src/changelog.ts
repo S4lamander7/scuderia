@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.0.3';
+export const APP_VERSION = '1.1.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,14 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.1.0',
+    date: '24 Dec 2026',
+    highlights: [
+      'Fixed 2-phone sync overwrite bug with smart fetch-and-merge (chats, chores, events & groceries from both phones never overwrite each other!)',
+      'Added native Android Notifications (@capacitor/local-notifications + POST_NOTIFICATIONS + minimalist Scuderia status-bar icon)',
+    ],
+  },
   {
     version: '1.0.3',
     date: '24 Dec 2026',

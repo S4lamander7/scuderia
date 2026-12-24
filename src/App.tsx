@@ -11,6 +11,7 @@ import { OnboardingWizard } from './components/OnboardingWizard';
 import { RecipesDrawer } from './components/RecipesDrawer';
 import { useCloudSync } from './hooks/useCloudSync';
 import { useHeroCustom } from './hooks/useHeroCustom';
+import { fireDeviceNotification } from './lib/notifications';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MoreScreen } from './screens/MoreScreen';
@@ -66,27 +67,10 @@ export default function App() {
     if (newest.actor !== data.profile.activeUser) {
       setLiveToast(newest);
       const timer = setTimeout(() => setLiveToast(null), 5000);
-
-      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        try {
-          navigator.serviceWorker?.getRegistration().then((reg) => {
-            if (reg) {
-              reg.showNotification(`${newest.actorName} · ${newest.title}`, {
-                body: newest.detail,
-                icon: './icon-192.png',
-                badge: './icon-192.png',
-              });
-            } else {
-              new Notification(`${newest.actorName} · ${newest.title}`, {
-                body: newest.detail,
-                icon: './icon-192.png',
-              });
-            }
-          });
-        } catch {
-          // ignore notification permission restrictions
-        }
-      }
+      fireDeviceNotification(
+        `${newest.actorName} · ${newest.title}`,
+        newest.detail
+      );
       return () => clearTimeout(timer);
     }
   }, [data.activities, data.profile.activeUser]);

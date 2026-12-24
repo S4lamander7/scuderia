@@ -61,6 +61,72 @@ function extractSharedPayload(data: HouseholdData) {
   };
 }
 
+function mergeArrayPreservingPartnerAdditions<T extends { id: string }>(
+  localArr: T[] = [],
+  remoteArr: T[] = [],
+  baseArr: T[] = []
+): T[] {
+  const baseIds = new Set(baseArr.map((x) => x.id));
+  const localIds = new Set(localArr.map((x) => x.id));
+  // Any item present in remote that was NOT in our last synced baseline was newly added by partner!
+  const partnerNew = remoteArr.filter(
+    (item) => !baseIds.has(item.id) && !localIds.has(item.id)
+  );
+  return [...partnerNew, ...localArr];
+}
+
+function mergeAppendOnly<T extends { id: string }>(
+  localArr: T[] = [],
+  remoteArr: T[] = [],
+  limit = 80
+): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of [...localArr, ...remoteArr]) {
+    if (!item?.id || seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
+  }
+  return out.slice(0, limit);
+}
+
+function smartMergeShared(
+  local: Record<string, any>,
+  remote: Record<string, any>,
+  base: Record<string, any> | null
+): Record<string, any> {
+  if (!remote || Object.keys(remote).length === 0) return local;
+  const b = base || {};
+  return {
+    ...remote,
+    ...local,
+    profile: {
+      ...(remote.profile || {}),
+      ...(local.profile || {}),
+    },
+    moods: {
+      ...(remote.moods || {}),
+      ...(local.moods || {}),
+    },
+    // Never lose a chat message or notification from either partner!
+    messages: mergeAppendOnly(local.messages, remote.messages, 100),
+    activities: mergeAppendOnly(local.activities, remote.activities, 50),
+    // Preserve partner's newly added items while respecting intentional deletes
+    tasks: mergeArrayPreservingPartnerAdditions(local.tasks, remote.tasks, b.tasks),
+    bills: mergeArrayPreservingPartnerAdditions(local.bills, remote.bills, b.bills),
+    expenses: mergeArrayPreservingPartnerAdditions(local.expenses, remote.expenses, b.expenses),
+    restock: mergeArrayPreservingPartnerAdditions(local.restock, remote.restock, b.restock),
+    events: mergeArrayPreservingPartnerAdditions(local.events, remote.events, b.events),
+    memories: mergeArrayPreservingPartnerAdditions(local.memories, remote.memories, b.memories),
+    recipes: mergeArrayPreservingPartnerAdditions(local.recipes, remote.recipes, b.recipes),
+    members: mergeArrayPreservingPartnerAdditions(local.members, remote.members, b.members),
+    mealPlan: {
+      ...(remote.mealPlan || {}),
+      ...(local.mealPlan || {}),
+    },
+  };
+}
+
 export function useCloudSync(
   data: HouseholdData,
   onRemoteData: (shared: Partial<HouseholdData>) => void
@@ -93,6 +159,7 @@ export function useCloudSync(
 
   const isApplyingRemoteRef = useRef(false);
   const lastPushedJsonRef = useRef<string>('');
+  const lastSyncedObjRef = useRef<Record<string, any> | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
 
@@ -158,6 +225,7 @@ export function useCloudSync(
 
           if (hh.data && Object.keys(hh.data).length > 0) {
             isApplyingRemoteRef.current = true;
+            lastSyncedObjRef.current = hh.data as Record<string, any>;
             lastPushedJsonRef.current = JSON.stringify(hh.data);
             onRemoteData(hh.data as Partial<HouseholdData>);
             setTimeout(() => {
@@ -239,6 +307,7 @@ export function useCloudSync(
       if (remoteStr === lastPushedJsonRef.current) return;
 
       isApplyingRemoteRef.current = true;
+      lastSyncedObjRef.current = hh.data as Record<string, any>;
       lastPushedJsonRef.current = remoteStr;
       onRemoteData(hh.data as Partial<HouseholdData>);
       setTimeout(() => {
@@ -294,6 +363,7 @@ export function useCloudSync(
           if (remoteStr === lastPushedJsonRef.current) return;
 
           isApplyingRemoteRef.current = true;
+          lastSyncedObjRef.current = remote as Record<string, any>;
           lastPushedJsonRef.current = remoteStr;
           onRemoteData(remote as Partial<HouseholdData>);
           setTimeout(() => {
@@ -308,7 +378,7 @@ export function useCloudSync(
     };
   }, [householdId, onRemoteData]);
 
-  // Push local edits to Supabase (debounced 600ms)
+  // Push local edits to Supabase with smart fetch-and-merge (never overwrites partner's chats/items!)
   useEffect(() => {
     if (!householdId || !user || isApplyingRemoteRef.current) return;
 
@@ -318,26 +388,55 @@ export function useCloudSync(
 
     const timer = setTimeout(async () => {
       setSyncStatus('syncing');
-      lastPushedJsonRef.current = serialized;
-      const { error } = await supabase
-        .from('households')
-        .update({
-          data: shared,
-          updated_at: new Date().toISOString(),
-          updated_by: user.id,
-        })
-        .eq('id', householdId);
+      try {
+        const { data: latestRow } = await supabase
+          .from('households')
+          .select('data')
+          .eq('id', householdId)
+          .single();
 
-      if (error) {
-        setSyncStatus('error');
-        setSyncError(error.message);
-      } else {
+        const remoteData = (latestRow?.data || {}) as Record<string, any>;
+        const merged = smartMergeShared(
+          shared as Record<string, any>,
+          remoteData,
+          lastSyncedObjRef.current
+        );
+        const mergedStr = JSON.stringify(merged);
+        lastSyncedObjRef.current = merged;
+        lastPushedJsonRef.current = mergedStr;
+
+        const { error } = await supabase
+          .from('households')
+          .update({
+            data: merged,
+            updated_at: new Date().toISOString(),
+            updated_by: user.id,
+          })
+          .eq('id', householdId);
+
+        if (error) {
+          setSyncStatus('error');
+          setSyncError(error.message);
+          return;
+        }
+
+        // If merge brought in partner's new chats/items, reflect them immediately on screen!
+        if (mergedStr !== serialized) {
+          isApplyingRemoteRef.current = true;
+          onRemoteData(merged as Partial<HouseholdData>);
+          setTimeout(() => {
+            isApplyingRemoteRef.current = false;
+          }, 300);
+        }
         setSyncStatus('synced');
+      } catch (err: any) {
+        setSyncStatus('error');
+        setSyncError(err?.message || 'Sync error');
       }
-    }, 600);
+    }, 500);
 
     return () => clearTimeout(timer);
-  }, [data, householdId, user]);
+  }, [data, householdId, user, onRemoteData]);
 
   const signInWithGoogle = async () => {
     setSyncError(null);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bell,
   BellRing,
@@ -10,6 +10,11 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import {
+  checkNotificationStatus,
+  fireDeviceNotification,
+  requestNotificationAccess,
+} from '../lib/notifications';
 import { ActivityNotification, ActivityType, HouseholdData } from '../types';
 
 interface NotificationsDrawerProps {
@@ -56,23 +61,20 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
   onClose,
   onJump,
 }) => {
-  const [permState, setPermState] = useState<string>(() =>
-    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
-  );
+  const [permState, setPermState] = useState<string>('prompt');
+
+  useEffect(() => {
+    checkNotificationStatus().then(setPermState);
+  }, []);
 
   const requestNotifPermission = async () => {
-    if (typeof Notification === 'undefined') return;
-    const res = await Notification.requestPermission();
-    setPermState(res);
-    if (res === 'granted') {
-      try {
-        new Notification('Scuderia Notifications On', {
-          body: "You'll be alerted when your partner updates chats, chores, events, or groceries!",
-          icon: './icon-192.png',
-        });
-      } catch {
-        // fallback if OS requires SW notification
-      }
+    const granted = await requestNotificationAccess();
+    setPermState(granted ? 'granted' : 'denied');
+    if (granted) {
+      await fireDeviceNotification(
+        'Scuderia Notifications On ✨',
+        "You'll be alerted for new chats, chores, events & groceries!"
+      );
     }
   };
 
@@ -116,7 +118,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
         </div>
 
         {/* Enable Device Notifications Banner */}
-        {permState === 'default' && (
+        {permState === 'prompt' && (
           <button
             onClick={requestNotifPermission}
             className="w-full p-3.5 rounded-2xl flex items-center justify-between gap-2 text-xs font-extrabold transition active:scale-[0.98]"
@@ -127,7 +129,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
           >
             <span className="inline-flex items-center gap-2">
               <BellRing className="w-4 h-4" />
-              Enable phone notification alerts
+              Enable Android notification alerts
             </span>
             <span className="px-2.5 py-1 rounded-full bg-white/70">Allow</span>
           </button>
