@@ -14,6 +14,7 @@ export const CHANGELOG: ChangelogRelease[] = [
       'True Apex ∞-style full-page horizontal swipe pager: entire tab pages slide side-by-side 1:1 with your finger while the bottom pill glides in sync!',
       'Swipe left, right, or up to dismiss the in-app notification banner & swipe any card in Updates & Alerts to clear it',
       'Tapping a notification from your phone shade/lock screen now automatically removes it from Updates & Alerts history (and opening Chat clears unread chat alerts)',
+      'TikTok-style smart notifications: native Android banners only pop up when Scuderia is closed/backgrounded — while inside the app, you only get the sleek swipeable in-app banner!',
       'Added native @capacitor/app Android Back gesture support so sliding back from Chat & drawers closes them cleanly instead of exiting the app (activates in v1.3.0 APK!)',
     ],
   },

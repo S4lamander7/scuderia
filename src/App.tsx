@@ -237,12 +237,15 @@ export default function App() {
       setToastOffset({ x: 0, y: 0 });
       setLiveToast(newest);
       const timer = setTimeout(() => setLiveToast(null), 5000);
-      fireDeviceNotification(
-        `${newest.actorName} · ${newest.title}`,
-        newest.detail,
-        newest.type,
-        newest.id
-      );
+      // TikTok-style: only show sleek in-app toast while inside Scuderia; native Android notifications fire only when app is closed/backgrounded!
+      if (document.visibilityState !== 'visible') {
+        fireDeviceNotification(
+          `${newest.actorName} · ${newest.title}`,
+          newest.detail,
+          newest.type,
+          newest.id
+        );
+      }
       return () => clearTimeout(timer);
     }
   }, [data.activities, data.profile.activeUser, showChat, dismissNotification]);
