@@ -11,6 +11,23 @@ import {
 import { HouseholdData } from '../types';
 
 const PENDING_JOIN_KEY = 'scuderia_pending_join_code';
+const ACTIVE_HOUSEHOLD_KEY = 'scuderia_active_household_id';
+
+function saveActiveHouseholdId(id: string) {
+  try {
+    localStorage.setItem(ACTIVE_HOUSEHOLD_KEY, id);
+  } catch {
+    // ignore
+  }
+}
+
+function getActiveHouseholdId(): string | null {
+  try {
+    return localStorage.getItem(ACTIVE_HOUSEHOLD_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export function getPendingJoinCode(): string | null {
   try {
@@ -202,6 +219,7 @@ export function useCloudSync(
               .eq('id', joinedId)
               .single();
             if (!hhErr && hh) {
+              saveActiveHouseholdId(hh.id);
               setHouseholdId(hh.id);
               setInviteCode(hh.invite_code);
               if (hh.data && Object.keys(hh.data).length > 0) {
@@ -220,15 +238,20 @@ export function useCloudSync(
 
         const { data: memberships, error: memErr } = await supabase
           .from('household_members')
-          .select('household_id')
+          .select('household_id, joined_at')
           .eq('user_id', authUser.id)
-          .order('joined_at', { ascending: false })
-          .limit(1);
+          .order('joined_at', { ascending: false });
 
         if (memErr) throw memErr;
 
         if (memberships && memberships.length > 0) {
-          const hId = memberships[0].household_id as string;
+          const preferredId = getActiveHouseholdId();
+          const matched = preferredId
+            ? memberships.find((m) => m.household_id === preferredId)
+            : null;
+          const hId = (matched?.household_id ||
+            memberships[0].household_id) as string;
+          saveActiveHouseholdId(hId);
           const { data: hh, error: hhErr } = await supabase
             .from('households')
             .select('id, invite_code, data')
@@ -265,6 +288,7 @@ export function useCloudSync(
         );
 
         if (createErr) throw createErr;
+        saveActiveHouseholdId(newId as string);
         lastPushedJsonRef.current = JSON.stringify(shared);
         setHouseholdId(newId as string);
         setInviteCode(code);
@@ -580,6 +604,7 @@ export function useCloudSync(
         .single();
       if (hhErr) return { ok: false, error: hhErr.message };
 
+      saveActiveHouseholdId(hh.id);
       setHouseholdId(hh.id);
       setInviteCode(hh.invite_code);
       if (hh.data) {

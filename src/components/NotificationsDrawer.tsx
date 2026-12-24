@@ -19,6 +19,9 @@ import { ActivityNotification, ActivityType, HouseholdData } from '../types';
 
 interface NotificationsDrawerProps {
   data: HouseholdData;
+  dismissedIds: Set<string>;
+  onDismiss: (id: string) => void;
+  onClearAll: () => void;
   onClose: () => void;
   onJump: (type: ActivityType) => void;
 }
@@ -58,6 +61,9 @@ function renderIcon(type: ActivityType) {
 
 export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
   data,
+  dismissedIds,
+  onDismiss,
+  onClearAll,
   onClose,
   onJump,
 }) => {
@@ -78,7 +84,9 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
     }
   };
 
-  const activities: ActivityNotification[] = data.activities || [];
+  const activities: ActivityNotification[] = (data.activities || []).filter(
+    (a) => !dismissedIds.has(a.id)
+  );
 
   return (
     <div
@@ -108,13 +116,27 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-full"
-            style={{ backgroundColor: 'var(--surface-soft)' }}
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            {activities.length > 0 && (
+              <button
+                onClick={onClearAll}
+                className="px-3 py-1.5 rounded-full text-xs font-bold transition active:scale-95"
+                style={{
+                  backgroundColor: 'var(--primary-soft)',
+                  color: 'var(--primary)',
+                }}
+              >
+                Clear all
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              className="p-2 rounded-full"
+              style={{ backgroundColor: 'var(--surface-soft)' }}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Enable Device Notifications Banner */}
@@ -149,44 +171,57 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
         ) : (
           <div className="space-y-2">
             {activities.map((act) => (
-              <button
+              <div
                 key={act.id}
-                onClick={() => {
-                  onClose();
-                  onJump(act.type);
-                }}
-                className="w-full p-3.5 rounded-2xl flex items-start gap-3 text-left transition active:scale-[0.98]"
+                className="w-full p-3.5 rounded-2xl flex items-start gap-3 transition"
                 style={{ backgroundColor: 'var(--surface-soft)' }}
               >
-                <div
-                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                  style={{
-                    backgroundColor: 'var(--primary-soft)',
-                    color: 'var(--primary)',
+                <button
+                  onClick={() => {
+                    onDismiss(act.id);
+                    onClose();
+                    onJump(act.type);
                   }}
+                  className="flex items-start gap-3 flex-1 min-w-0 text-left active:scale-[0.99]"
                 >
-                  {renderIcon(act.type)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-extrabold truncate">
-                      {act.actorName} · {act.title}
-                    </p>
-                    <span
-                      className="text-[10px] font-semibold shrink-0"
+                  <div
+                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                    style={{
+                      backgroundColor: 'var(--primary-soft)',
+                      color: 'var(--primary)',
+                    }}
+                  >
+                    {renderIcon(act.type)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-extrabold truncate">
+                        {act.actorName} · {act.title}
+                      </p>
+                      <span
+                        className="text-[10px] font-semibold shrink-0"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {formatRelTime(act.createdAt)}
+                      </span>
+                    </div>
+                    <p
+                      className="text-xs mt-0.5 line-clamp-2"
                       style={{ color: 'var(--text-muted)' }}
                     >
-                      {formatRelTime(act.createdAt)}
-                    </span>
+                      {act.detail}
+                    </p>
                   </div>
-                  <p
-                    className="text-xs mt-0.5 line-clamp-2"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    {act.detail}
-                  </p>
-                </div>
-              </button>
+                </button>
+                <button
+                  onClick={() => onDismiss(act.id)}
+                  className="p-1.5 rounded-full opacity-55 hover:opacity-100 shrink-0"
+                  style={{ color: 'var(--text-muted)' }}
+                  aria-label="Clear notification"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             ))}
           </div>
         )}

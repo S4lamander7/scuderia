@@ -59,6 +59,47 @@ export default function App() {
       return '';
     }
   });
+  const [dismissedNotifIds, setDismissedNotifIds] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem('scuderia_dismissed_acts');
+      if (raw) return new Set(JSON.parse(raw) as string[]);
+    } catch {
+      // ignore
+    }
+    return new Set();
+  });
+
+  const dismissNotification = (id: string) => {
+    setDismissedNotifIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      try {
+        localStorage.setItem(
+          'scuderia_dismissed_acts',
+          JSON.stringify(Array.from(next).slice(-120))
+        );
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const clearAllNotifications = () => {
+    const allIds = (data.activities || []).map((a) => a.id);
+    setDismissedNotifIds((prev) => {
+      const next = new Set([...Array.from(prev), ...allIds]);
+      try {
+        localStorage.setItem(
+          'scuderia_dismissed_acts',
+          JSON.stringify(Array.from(next).slice(-120))
+        );
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
   const lastNotifiedActIdRef = useRef<string>(
     (() => {
       try {
@@ -120,7 +161,9 @@ export default function App() {
   }, [cloud.user, cloud.householdId, cloud.saveFcmToken]);
 
   const unreadNotifications = (() => {
-    const acts = data.activities || [];
+    const acts = (data.activities || []).filter(
+      (a) => !dismissedNotifIds.has(a.id)
+    );
     if (acts.length === 0) return 0;
     if (!lastSeenActivityId) {
       return acts.filter((a) => a.actor !== data.profile.activeUser).length;
@@ -518,6 +561,9 @@ export default function App() {
         {showNotifications && (
           <NotificationsDrawer
             data={data}
+            dismissedIds={dismissedNotifIds}
+            onDismiss={dismissNotification}
+            onClearAll={clearAllNotifications}
             onClose={() => setShowNotifications(false)}
             onJump={jumpToActivity}
           />

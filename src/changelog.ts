@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.2.1';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,15 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.2.1',
+    date: '24 Dec 2026',
+    highlights: [
+      'Locked active household ID on your phone after tapping Join — closing & reopening will NEVER revert to an old invite code!',
+      'Added Clear All & auto-clear-on-tap inside Updates & Alerts so notifications stay clean and clutter-free',
+      'WhatsApp-style Couple Chat keyboard handling: chat smoothly resizes & scrolls above the keyboard so latest messages are never hidden',
+    ],
+  },
   {
     version: '1.2.0',
     date: '24 Dec 2026',

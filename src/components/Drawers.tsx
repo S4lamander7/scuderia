@@ -435,9 +435,27 @@ export const ChatDrawer: React.FC<{
     return getTs(a) - getTs(b);
   });
 
+  const scrollToBottom = (smooth = true) => {
+    bottomRef.current?.scrollIntoView({
+      behavior: smooth ? 'smooth' : 'auto',
+      block: 'end',
+    });
+  };
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    scrollToBottom(true);
   }, [orderedMessages.length]);
+
+  // Keep latest message visible right above keyboard (WhatsApp-style!)
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const onResize = () => {
+      setTimeout(() => scrollToBottom(false), 60);
+    };
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -448,11 +466,11 @@ export const ChatDrawer: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end justify-center p-3"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md h-[72vh] flex flex-col rounded-[30px] p-5"
+        className="w-full max-w-md h-[min(78dvh,calc(100dvh-2rem))] flex flex-col rounded-[30px] p-5"
         style={{
           backgroundColor: 'var(--surface)',
           border: '1px solid var(--border)',
@@ -521,6 +539,7 @@ export const ChatDrawer: React.FC<{
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onFocus={() => setTimeout(() => scrollToBottom(true), 180)}
             placeholder="Write a message..."
             className="flex-1 px-4 py-2.5 rounded-full text-sm outline-none"
             style={{
