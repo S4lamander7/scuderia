@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.1.1';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,16 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.1.1',
+    date: '24 Dec 2026',
+    highlights: [
+      'Always loads your latest joined shared household on reinstall (no more re-syncing!)',
+      'Tapping an Android notification now jumps straight to Chat, Calendar, Tasks, Restock, Expenses, or Memories',
+      'Fixed Settings name inputs so fast typing never loses characters while syncing',
+      'Notifications fire only once per new update — reopening the app keeps the unread Bell counter quietly without repeating alerts',
+    ],
+  },
   {
     version: '1.1.0',
     date: '24 Dec 2026',

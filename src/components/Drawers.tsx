@@ -561,6 +561,8 @@ export const SettingsDrawer: React.FC<{
   const [joinInput, setJoinInput] = useState('');
   const [joinMsg, setJoinMsg] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [wifeNameDraft, setWifeNameDraft] = useState(profile.wifeName);
+  const [husbandNameDraft, setHusbandNameDraft] = useState(profile.husbandName);
 
   const handleCopyCode = () => {
     if (!cloud.inviteCode) return;
@@ -1198,8 +1200,14 @@ export const SettingsDrawer: React.FC<{
                 Wife&apos;s Name
               </label>
               <input
-                value={profile.wifeName}
-                onChange={(e) => onUpdateProfile({ wifeName: e.target.value })}
+                value={wifeNameDraft}
+                onChange={(e) => setWifeNameDraft(e.target.value)}
+                onBlur={() => {
+                  const clean = wifeNameDraft.trim();
+                  if (clean && clean !== profile.wifeName) {
+                    onUpdateProfile({ wifeName: clean });
+                  }
+                }}
                 className="w-full mt-1 px-3 py-2 rounded-xl text-xs font-bold outline-none"
                 style={{ backgroundColor: 'var(--surface-soft)', color: 'var(--text)' }}
               />
@@ -1209,8 +1217,14 @@ export const SettingsDrawer: React.FC<{
                 Husband&apos;s Name
               </label>
               <input
-                value={profile.husbandName}
-                onChange={(e) => onUpdateProfile({ husbandName: e.target.value })}
+                value={husbandNameDraft}
+                onChange={(e) => setHusbandNameDraft(e.target.value)}
+                onBlur={() => {
+                  const clean = husbandNameDraft.trim();
+                  if (clean && clean !== profile.husbandName) {
+                    onUpdateProfile({ husbandName: clean });
+                  }
+                }}
                 className="w-full mt-1 px-3 py-2 rounded-xl text-xs font-bold outline-none"
                 style={{ backgroundColor: 'var(--surface-soft)', color: 'var(--text)' }}
               />

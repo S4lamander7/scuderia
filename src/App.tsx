@@ -11,7 +11,10 @@ import { OnboardingWizard } from './components/OnboardingWizard';
 import { RecipesDrawer } from './components/RecipesDrawer';
 import { useCloudSync } from './hooks/useCloudSync';
 import { useHeroCustom } from './hooks/useHeroCustom';
-import { fireDeviceNotification } from './lib/notifications';
+import {
+  fireDeviceNotification,
+  subscribeNotificationTap,
+} from './lib/notifications';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MoreScreen } from './screens/MoreScreen';
@@ -56,24 +59,50 @@ export default function App() {
       return '';
     }
   });
-  const latestActIdRef = useRef<string>(data.activities?.[0]?.id || '');
+  const lastNotifiedActIdRef = useRef<string>(
+    (() => {
+      try {
+        return (
+          localStorage.getItem('scuderia_last_notified_act') ||
+          data.activities?.[0]?.id ||
+          ''
+        );
+      } catch {
+        return data.activities?.[0]?.id || '';
+      }
+    })()
+  );
 
-  // Trigger minimalist live notification toast + device notification when partner updates anything!
+  // Trigger minimalist live notification toast + Android status-bar notification ONCE per new partner update!
   useEffect(() => {
     const newest = data.activities?.[0];
-    if (!newest || newest.id === latestActIdRef.current) return;
-    latestActIdRef.current = newest.id;
+    if (!newest || newest.id === lastNotifiedActIdRef.current) return;
+
+    lastNotifiedActIdRef.current = newest.id;
+    try {
+      localStorage.setItem('scuderia_last_notified_act', newest.id);
+    } catch {
+      // ignore
+    }
 
     if (newest.actor !== data.profile.activeUser) {
       setLiveToast(newest);
       const timer = setTimeout(() => setLiveToast(null), 5000);
       fireDeviceNotification(
         `${newest.actorName} · ${newest.title}`,
-        newest.detail
+        newest.detail,
+        newest.type
       );
       return () => clearTimeout(timer);
     }
   }, [data.activities, data.profile.activeUser]);
+
+  // Deep-link to Chat / Calendar / Tasks / Restock when tapping an Android notification!
+  useEffect(() => {
+    return subscribeNotificationTap((type) => {
+      jumpToActivity(type);
+    });
+  }, []);
 
   const unreadNotifications = (() => {
     const acts = data.activities || [];

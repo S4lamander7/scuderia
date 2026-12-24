@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { ActivityType } from '../types';
 
 let channelReady = false;
 
@@ -57,7 +58,11 @@ export async function requestNotificationAccess(): Promise<boolean> {
   return res === 'granted';
 }
 
-export async function fireDeviceNotification(title: string, body: string) {
+export async function fireDeviceNotification(
+  title: string,
+  body: string,
+  activityType?: ActivityType
+) {
   if (Capacitor.isNativePlatform()) {
     try {
       const perm = await LocalNotifications.checkPermissions();
@@ -71,6 +76,7 @@ export async function fireDeviceNotification(title: string, body: string) {
             body,
             channelId: 'scuderia_updates',
             smallIcon: 'ic_stat_scuderia',
+            extra: activityType ? { type: activityType } : undefined,
             schedule: { at: new Date(Date.now() + 150) },
           },
         ],
@@ -97,4 +103,30 @@ export async function fireDeviceNotification(title: string, body: string) {
       // ignore
     }
   }
+}
+
+export function subscribeNotificationTap(
+  onTap: (type: ActivityType) => void
+): () => void {
+  if (!Capacitor.isNativePlatform()) return () => {};
+  let removed = false;
+  let handle: { remove: () => Promise<void> } | null = null;
+
+  LocalNotifications.addListener(
+    'localNotificationActionPerformed',
+    (action) => {
+      const t = action?.notification?.extra?.type as ActivityType | undefined;
+      if (t) onTap(t);
+    }
+  )
+    .then((h) => {
+      if (removed) h.remove();
+      else handle = h;
+    })
+    .catch(() => {});
+
+  return () => {
+    removed = true;
+    handle?.remove().catch(() => {});
+  };
 }

@@ -207,6 +207,7 @@ export function useCloudSync(
           .from('household_members')
           .select('household_id')
           .eq('user_id', authUser.id)
+          .order('joined_at', { ascending: false })
           .limit(1);
 
         if (memErr) throw memErr;
