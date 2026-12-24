@@ -34,6 +34,7 @@ async function getFirebaseAccessToken(serviceAccount: {
   );
 
   const pemBody = serviceAccount.private_key
+    .replace(/\\n/g, '\n')
     .replace(/-----BEGIN PRIVATE KEY-----/g, '')
     .replace(/-----END PRIVATE KEY-----/g, '')
     .replace(/\s+/g, '');
@@ -97,7 +98,7 @@ Deno.serve(async (req) => {
     const { data: userData } = await admin.auth.getUser(jwt);
     const senderId = userData?.user?.id;
 
-    const { householdId, title, body, activityType } = await req.json();
+    const { householdId, title, body, activityType, activityId } = await req.json();
     if (!householdId || !title) {
       return new Response(
         JSON.stringify({ error: 'Missing householdId or title' }),
@@ -152,10 +153,14 @@ Deno.serve(async (req) => {
               },
               data: {
                 type: activityType || 'chat',
+                activityId: activityId || '',
               },
             },
           }),
         });
+        if (!res.ok) {
+          console.error('FCM error:', res.status, await res.text());
+        }
         return res.ok;
       })
     );
@@ -165,6 +170,7 @@ Deno.serve(async (req) => {
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (err: any) {
+    console.error('send-push failed:', err);
     return new Response(JSON.stringify({ error: err?.message || 'Push failed' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

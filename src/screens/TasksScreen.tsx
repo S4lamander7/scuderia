@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Baby,
   Camera,
@@ -65,6 +65,9 @@ export const TasksScreen: React.FC<TasksScreenProps> = ({
   onDeleteBill,
 }) => {
   const [mode, setMode] = useState<'tasks' | 'bills'>(initialMode);
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
   const [selectedDate, setSelectedDate] = useState(formatDateStr(new Date()));
   const [openSections, setOpenSections] = useState({
     today: true,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   BellRing,
@@ -7,6 +7,7 @@ import {
   Heart,
   MessageCircle,
   ShoppingCart,
+  Trash2,
   Wallet,
   X,
 } from 'lucide-react';
@@ -59,6 +60,141 @@ function renderIcon(type: ActivityType) {
       return <Heart className="w-4 h-4" />;
   }
 }
+
+const SwipeableNotifCard: React.FC<{
+  act: ActivityNotification;
+  onDismiss: (id: string) => void;
+  onTap: () => void;
+}> = ({ act, onDismiss, onTap }) => {
+  const [dx, setDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const startRef = useRef<{ x: number; y: number; locked: 'h' | 'v' | null } | null>(null);
+  const swipedRef = useRef(false);
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    startRef.current = { x: t.clientX, y: t.clientY, locked: null };
+    swipedRef.current = false;
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    const st = startRef.current;
+    if (!st) return;
+    const t = e.touches[0];
+    const deltaX = t.clientX - st.x;
+    const deltaY = t.clientY - st.y;
+    if (!st.locked) {
+      if (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10) {
+        st.locked = Math.abs(deltaX) > Math.abs(deltaY) * 1.15 ? 'h' : 'v';
+        if (st.locked === 'h') {
+          setDragging(true);
+          swipedRef.current = true;
+        }
+      }
+      return;
+    }
+    if (st.locked !== 'h') return;
+    setDx(deltaX);
+  };
+
+  const onTouchEnd = () => {
+    const st = startRef.current;
+    startRef.current = null;
+    setDragging(false);
+    if (st?.locked === 'h' && Math.abs(dx) > 78) {
+      setRemoving(true);
+      setDx(dx > 0 ? 340 : -340);
+      setTimeout(() => onDismiss(act.id), 180);
+    } else {
+      setDx(0);
+    }
+  };
+
+  const opacity = removing ? 0 : Math.max(0.25, 1 - Math.abs(dx) / 240);
+
+  return (
+    <div className="relative overflow-hidden rounded-2xl">
+      {/* Subtle swipe-away backdrop */}
+      {Math.abs(dx) > 6 && (
+        <div
+          className="absolute inset-0 rounded-2xl flex items-center justify-between px-4 text-xs font-bold"
+          style={{
+            backgroundColor: 'var(--primary-soft)',
+            color: 'var(--primary)',
+          }}
+        >
+          <span className="inline-flex items-center gap-1 opacity-80">
+            <Trash2 className="w-3.5 h-3.5" /> Dismiss
+          </span>
+          <span className="inline-flex items-center gap-1 opacity-80">
+            Dismiss <Trash2 className="w-3.5 h-3.5" />
+          </span>
+        </div>
+      )}
+
+      <div
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        className="relative w-full p-3.5 rounded-2xl flex items-start gap-3 select-none"
+        style={{
+          backgroundColor: 'var(--surface-soft)',
+          transform: `translate3d(${dx}px, 0, 0)`,
+          opacity,
+          transition: dragging
+            ? 'none'
+            : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
+        }}
+      >
+        <button
+          onClick={() => {
+            if (swipedRef.current) return;
+            onTap();
+          }}
+          className="flex items-start gap-3 flex-1 min-w-0 text-left active:scale-[0.99]"
+        >
+          <div
+            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: 'var(--primary-soft)',
+              color: 'var(--primary)',
+            }}
+          >
+            {renderIcon(act.type)}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-extrabold truncate">
+                {act.actorName} · {act.title}
+              </p>
+              <span
+                className="text-[10px] font-semibold shrink-0"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                {formatRelTime(act.createdAt)}
+              </span>
+            </div>
+            <p
+              className="text-xs mt-0.5 line-clamp-2"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              {act.detail}
+            </p>
+          </div>
+        </button>
+        <button
+          onClick={() => onDismiss(act.id)}
+          className="p-1.5 rounded-full opacity-55 hover:opacity-100 shrink-0"
+          style={{ color: 'var(--text-muted)' }}
+          aria-label="Clear notification"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+};
 
 export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
   data,
@@ -163,7 +299,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1 pb-0.5">
               <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                {activities.length} unread update{activities.length === 1 ? '' : 's'}
+                {activities.length} unread · swipe to clear
               </span>
               <button
                 onClick={onClearAll}
@@ -174,57 +310,16 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({
               </button>
             </div>
             {activities.map((act) => (
-              <div
+              <SwipeableNotifCard
                 key={act.id}
-                className="w-full p-3.5 rounded-2xl flex items-start gap-3 transition"
-                style={{ backgroundColor: 'var(--surface-soft)' }}
-              >
-                <button
-                  onClick={() => {
-                    onDismiss(act.id);
-                    onClose();
-                    onJump(act.type);
-                  }}
-                  className="flex items-start gap-3 flex-1 min-w-0 text-left active:scale-[0.99]"
-                >
-                  <div
-                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: 'var(--primary-soft)',
-                      color: 'var(--primary)',
-                    }}
-                  >
-                    {renderIcon(act.type)}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-extrabold truncate">
-                        {act.actorName} · {act.title}
-                      </p>
-                      <span
-                        className="text-[10px] font-semibold shrink-0"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        {formatRelTime(act.createdAt)}
-                      </span>
-                    </div>
-                    <p
-                      className="text-xs mt-0.5 line-clamp-2"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      {act.detail}
-                    </p>
-                  </div>
-                </button>
-                <button
-                  onClick={() => onDismiss(act.id)}
-                  className="p-1.5 rounded-full opacity-55 hover:opacity-100 shrink-0"
-                  style={{ color: 'var(--text-muted)' }}
-                  aria-label="Clear notification"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
+                act={act}
+                onDismiss={onDismiss}
+                onTap={() => {
+                  onDismiss(act.id);
+                  onClose();
+                  onJump(act.type);
+                }}
+              />
             ))}
           </div>
         )}

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.2.3';
+export const APP_VERSION = '1.3.0';
 
 export interface ChangelogRelease {
   version: string;
@@ -7,6 +7,16 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: '1.3.0',
+    date: '24 Dec 2026',
+    highlights: [
+      'True Apex ∞-style full-page horizontal swipe pager: entire tab pages slide side-by-side 1:1 with your finger while the bottom pill glides in sync!',
+      'Swipe left, right, or up to dismiss the in-app notification banner & swipe any card in Updates & Alerts to clear it',
+      'Tapping a notification from your phone shade/lock screen now automatically removes it from Updates & Alerts history (and opening Chat clears unread chat alerts)',
+      'Added native @capacitor/app Android Back gesture support so sliding back from Chat & drawers closes them cleanly instead of exiting the app (activates in v1.3.0 APK!)',
+    ],
+  },
   {
     version: '1.2.3',
     date: '24 Dec 2026',

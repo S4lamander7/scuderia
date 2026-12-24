@@ -78,7 +78,7 @@ export async function requestNotificationAccess(): Promise<boolean> {
 
 export function initNativePush(
   onToken: (token: string) => void,
-  onTap: (type: ActivityType) => void
+  onTap: (type: ActivityType, activityId?: string) => void
 ): () => void {
   if (!Capacitor.isNativePlatform()) return () => {};
 
@@ -94,15 +94,25 @@ export function initNativePush(
       const hPushTap = await PushNotifications.addListener(
         'pushNotificationActionPerformed',
         (action) => {
-          const t = action?.notification?.data?.type as ActivityType | undefined;
-          if (t) onTap(t);
+          const data = action?.notification?.data || {};
+          const t = (data.type as ActivityType | undefined) || 'chat';
+          const actId =
+            typeof data.activityId === 'string' && data.activityId
+              ? data.activityId
+              : undefined;
+          onTap(t, actId);
         }
       );
       const hLocalTap = await LocalNotifications.addListener(
         'localNotificationActionPerformed',
         (action) => {
-          const t = action?.notification?.extra?.type as ActivityType | undefined;
-          if (t) onTap(t);
+          const extra = action?.notification?.extra || {};
+          const t = (extra.type as ActivityType | undefined) || 'chat';
+          const actId =
+            typeof extra.activityId === 'string' && extra.activityId
+              ? extra.activityId
+              : undefined;
+          onTap(t, actId);
         }
       );
 
@@ -132,7 +142,8 @@ export function initNativePush(
 export async function fireDeviceNotification(
   title: string,
   body: string,
-  activityType?: ActivityType
+  activityType?: ActivityType,
+  activityId?: string
 ) {
   if (Capacitor.isNativePlatform()) {
     try {
@@ -147,7 +158,10 @@ export async function fireDeviceNotification(
             body,
             channelId: 'scuderia_updates',
             smallIcon: 'ic_stat_scuderia',
-            extra: activityType ? { type: activityType } : undefined,
+            extra:
+              activityType || activityId
+                ? { type: activityType, activityId }
+                : undefined,
             schedule: { at: new Date(Date.now() + 150) },
           },
         ],

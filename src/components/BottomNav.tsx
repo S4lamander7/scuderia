@@ -4,7 +4,7 @@ import { TabId } from '../types';
 
 interface BottomNavProps {
   activeTab: TabId;
-  swipeOffset?: number;
+  pagerPos?: number;
   onSelect: (tab: TabId) => void;
   restockCount: number;
 }
@@ -19,7 +19,7 @@ const ITEMS: { id: TabId; label: string; Icon: React.FC<{ className?: string }> 
 
 export const BottomNav: React.FC<BottomNavProps> = ({
   activeTab,
-  swipeOffset = 0,
+  pagerPos,
   onSelect,
   restockCount,
 }) => {
@@ -27,10 +27,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     0,
     ITEMS.findIndex((i) => i.id === activeTab)
   );
-  const clampedPos = Math.max(
-    0,
-    Math.min(ITEMS.length - 1, activeIdx + swipeOffset)
-  );
+  const rawPos = typeof pagerPos === 'number' ? pagerPos : activeIdx;
+  const clampedPos = Math.max(0, Math.min(ITEMS.length - 1, rawPos));
+  const visualActiveIdx = Math.round(clampedPos);
 
   return (
     <div className="fixed left-0 right-0 z-40 flex justify-center px-4 pointer-events-none safe-bottom-nav">
@@ -42,27 +41,23 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           boxShadow: '0 14px 36px -8px rgba(0,0,0,0.18)',
         }}
       >
-        {/* Sliding pill indicator that follows your finger swipe like Apex ∞! */}
+        {/* Sliding pill indicator locked 1:1 to horizontal page swipe like Apex ∞ */}
         <div
-          className="absolute top-2 bottom-2 left-2 rounded-[22px] pointer-events-none"
+          className="absolute top-2 bottom-2 left-2 rounded-[22px] pointer-events-none will-change-transform"
           style={{
             width: `calc((100% - 16px) / ${ITEMS.length})`,
             backgroundColor: 'var(--primary-soft)',
-            transform: `translateX(${clampedPos * 100}%)`,
-            transition:
-              swipeOffset === 0
-                ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)'
-                : 'none',
+            transform: `translate3d(${clampedPos * 100}%, 0, 0)`,
           }}
         />
 
-        {ITEMS.map(({ id, label, Icon }) => {
-          const active = activeTab === id;
+        {ITEMS.map(({ id, label, Icon }, idx) => {
+          const active = visualActiveIdx === idx;
           return (
             <button
               key={id}
               onClick={() => onSelect(id)}
-              className="relative z-10 flex-1 flex flex-col items-center justify-center py-2 px-1 rounded-[22px] transition-colors duration-200 active:scale-95"
+              className="relative z-10 flex-1 flex flex-col items-center justify-center py-2 px-1 rounded-[22px] transition-colors duration-150 active:scale-95"
               style={{
                 color: active ? 'var(--primary)' : 'var(--text-muted)',
               }}

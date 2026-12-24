@@ -463,6 +463,7 @@ export function useCloudSync(
                 title: `${topAct.actorName} · ${topAct.title}`,
                 body: topAct.detail,
                 activityType: topAct.type,
+                activityId: topAct.id,
               },
             })
             .catch(() => {});

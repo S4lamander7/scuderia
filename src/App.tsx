@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { RefreshCw, X } from 'lucide-react';
 import { APP_VERSION } from './changelog';
 import { BottomNav } from './components/BottomNav';
@@ -24,6 +26,8 @@ import { useHouseholdStore } from './store/useHouseholdStore';
 import { THEMES } from './themes';
 import { ActivityNotification, ActivityType, HouseholdData, TabId } from './types';
 
+const TAB_ORDER: TabId[] = ['home', 'tasks', 'calendar', 'restock', 'more'];
+
 export default function App() {
   const store = useHouseholdStore();
   const { data } = store;
@@ -40,6 +44,8 @@ export default function App() {
   const { heroCustom, updateHeroCustom } = useHeroCustom();
 
   const [activeTab, setActiveTab] = useState<TabId>('home');
+  const [pagerPos, setPagerPos] = useState<number>(0);
+  const pagerRef = useRef<HTMLDivElement>(null);
   const [tasksMode, setTasksMode] = useState<'tasks' | 'bills'>('tasks');
   const [showKids, setShowKids] = useState(false);
   const [showChat, setShowChat] = useState(false);
@@ -52,6 +58,11 @@ export default function App() {
   const [initialRecipeId, setInitialRecipeId] = useState<string | null>(null);
   const [otaAvailableVersion, setOtaAvailableVersion] = useState<string | null>(null);
   const [liveToast, setLiveToast] = useState<ActivityNotification | null>(null);
+  const [toastOffset, setToastOffset] = useState({ x: 0, y: 0 });
+  const [toastDragging, setToastDragging] = useState(false);
+  const toastStartRef = useRef<{ x: number; y: number } | null>(null);
+  const toastSwipedRef = useRef(false);
+
   const [lastSeenActivityId, setLastSeenActivityId] = useState<string>(() => {
     try {
       return localStorage.getItem('scuderia_last_seen_act') || '';
@@ -69,37 +80,69 @@ export default function App() {
     return new Set();
   });
 
-  const dismissNotification = (id: string) => {
+  const persistDismissed = (next: Set<string>) => {
+    try {
+      localStorage.setItem(
+        'scuderia_dismissed_acts',
+        JSON.stringify(Array.from(next).slice(-140))
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const dismissNotification = useCallback((id: string) => {
+    if (!id) return;
     setDismissedNotifIds((prev) => {
+      if (prev.has(id)) return prev;
       const next = new Set(prev);
       next.add(id);
-      try {
-        localStorage.setItem(
-          'scuderia_dismissed_acts',
-          JSON.stringify(Array.from(next).slice(-120))
-        );
-      } catch {
-        // ignore
-      }
+      persistDismissed(next);
       return next;
     });
-  };
+  }, []);
+
+  const dismissNotificationsByType = useCallback(
+    (type: ActivityType, specificId?: string) => {
+      const matchingIds = (data.activities || [])
+        .filter((a) => a.type === type && a.actor !== data.profile.activeUser)
+        .map((a) => a.id);
+      if (specificId) matchingIds.push(specificId);
+      if (matchingIds.length === 0) return;
+
+      setDismissedNotifIds((prev) => {
+        const next = new Set(prev);
+        let changed = false;
+        for (const id of matchingIds) {
+          if (!next.has(id)) {
+            next.add(id);
+            changed = true;
+          }
+        }
+        if (!changed) return prev;
+        persistDismissed(next);
+        return next;
+      });
+    },
+    [data.activities, data.profile.activeUser]
+  );
 
   const clearAllNotifications = () => {
     const allIds = (data.activities || []).map((a) => a.id);
     setDismissedNotifIds((prev) => {
       const next = new Set([...Array.from(prev), ...allIds]);
-      try {
-        localStorage.setItem(
-          'scuderia_dismissed_acts',
-          JSON.stringify(Array.from(next).slice(-120))
-        );
-      } catch {
-        // ignore
-      }
+      persistDismissed(next);
       return next;
     });
   };
+
+  // Remember a recent outside-notification tap so newly synced activities are cleared right away too
+  const pendingTapDismissRef = useRef<{
+    type: ActivityType;
+    id?: string;
+    expiresAt: number;
+  } | null>(null);
+
   const lastNotifiedActIdRef = useRef<string>(
     (() => {
       try {
@@ -114,6 +157,54 @@ export default function App() {
     })()
   );
 
+  // Smoothly scroll the 5-page horizontal pager (like Apex ∞ PagerView!)
+  const goToTab = useCallback((tab: TabId, instant = false) => {
+    const idx = TAB_ORDER.indexOf(tab);
+    if (idx === -1) return;
+    setActiveTab(tab);
+    const el = pagerRef.current;
+    if (el) {
+      el.scrollTo({
+        left: idx * el.clientWidth,
+        behavior: instant ? 'auto' : 'smooth',
+      });
+    } else {
+      setPagerPos(idx);
+    }
+  }, []);
+
+  const jumpToActivity = useCallback(
+    (type: ActivityType) => {
+      if (type === 'chat') setShowChat(true);
+      else if (type === 'event') goToTab('calendar');
+      else if (type === 'task') {
+        setTasksMode('tasks');
+        goToTab('tasks');
+      } else if (type === 'restock') goToTab('restock');
+      else if (type === 'expense') setShowExpenses(true);
+      else if (type === 'memory') setShowMemories(true);
+    },
+    [goToTab]
+  );
+
+  // Auto-clear unread Chat notifications whenever Couple Chat is opened
+  useEffect(() => {
+    if (showChat) {
+      dismissNotificationsByType('chat');
+    }
+  }, [showChat, dismissNotificationsByType]);
+
+  // If user just tapped a phone notification from outside Scuderia, clear matching items as soon as sync lands
+  useEffect(() => {
+    const pending = pendingTapDismissRef.current;
+    if (!pending) return;
+    if (Date.now() > pending.expiresAt) {
+      pendingTapDismissRef.current = null;
+      return;
+    }
+    dismissNotificationsByType(pending.type, pending.id);
+  }, [data.activities, dismissNotificationsByType]);
+
   // Trigger minimalist live notification toast + Android status-bar notification ONCE per new partner update!
   useEffect(() => {
     const newest = data.activities?.[0];
@@ -126,24 +217,48 @@ export default function App() {
       // ignore
     }
 
+    const pending = pendingTapDismissRef.current;
+    const matchedPendingTap =
+      pending &&
+      Date.now() <= pending.expiresAt &&
+      (pending.id === newest.id || pending.type === newest.type);
+
+    if (matchedPendingTap) {
+      dismissNotification(newest.id);
+      return;
+    }
+
     if (newest.actor !== data.profile.activeUser) {
+      // Don't pop a chat toast if Couple Chat is already open right in front of you!
+      if (newest.type === 'chat' && showChat) {
+        dismissNotification(newest.id);
+        return;
+      }
+      setToastOffset({ x: 0, y: 0 });
       setLiveToast(newest);
       const timer = setTimeout(() => setLiveToast(null), 5000);
       fireDeviceNotification(
         `${newest.actorName} · ${newest.title}`,
         newest.detail,
-        newest.type
+        newest.type,
+        newest.id
       );
       return () => clearTimeout(timer);
     }
-  }, [data.activities, data.profile.activeUser]);
+  }, [data.activities, data.profile.activeUser, showChat, dismissNotification]);
 
   const [fcmReady, setFcmReady] = useState(false);
   const fcmTokenRef = useRef<string>('');
   const saveFcmTokenRef = useRef(cloud.saveFcmToken);
   saveFcmTokenRef.current = cloud.saveFcmToken;
+  const syncNowRef = useRef(cloud.syncNow);
+  syncNowRef.current = cloud.syncNow;
+  const dismissByTypeRef = useRef(dismissNotificationsByType);
+  dismissByTypeRef.current = dismissNotificationsByType;
+  const jumpRef = useRef(jumpToActivity);
+  jumpRef.current = jumpToActivity;
 
-  // Register FCM Push token + deep-link to Chat / Calendar / Tasks / Restock when tapping any Android notification!
+  // Register FCM Push token + deep-link AND auto-clear history when tapping an outside phone notification!
   useEffect(() => {
     return initNativePush(
       (token) => {
@@ -151,8 +266,16 @@ export default function App() {
         setFcmReady(true);
         saveFcmTokenRef.current(token);
       },
-      (type) => {
-        jumpToActivity(type);
+      (type, activityId) => {
+        pendingTapDismissRef.current = {
+          type,
+          id: activityId,
+          expiresAt: Date.now() + 12000,
+        };
+        dismissByTypeRef.current(type, activityId);
+        setLiveToast(null);
+        jumpRef.current(type);
+        syncNowRef.current();
       }
     );
   }, []);
@@ -166,15 +289,13 @@ export default function App() {
 
   const unreadNotifications = (() => {
     const acts = (data.activities || []).filter(
-      (a) => !dismissedNotifIds.has(a.id)
+      (a) => a.actor !== data.profile.activeUser && !dismissedNotifIds.has(a.id)
     );
     if (acts.length === 0) return 0;
-    if (!lastSeenActivityId) {
-      return acts.filter((a) => a.actor !== data.profile.activeUser).length;
-    }
+    if (!lastSeenActivityId) return acts.length;
     const idx = acts.findIndex((a) => a.id === lastSeenActivityId);
     const newer = idx === -1 ? acts : acts.slice(0, idx);
-    return newer.filter((a) => a.actor !== data.profile.activeUser).length;
+    return newer.length;
   })();
 
   const openNotificationsDrawer = () => {
@@ -190,16 +311,6 @@ export default function App() {
     setShowNotifications(true);
   };
 
-  const jumpToActivity = (type: ActivityType) => {
-    if (type === 'chat') setShowChat(true);
-    else if (type === 'event') setActiveTab('calendar');
-    else if (type === 'task') {
-      setTasksMode('tasks');
-      setActiveTab('tasks');
-    } else if (type === 'restock') setActiveTab('restock');
-    else if (type === 'expense') setShowExpenses(true);
-    else if (type === 'memory') setShowMemories(true);
-  };
   const [showOnboarding, setShowOnboarding] = useState(() => {
     try {
       return localStorage.getItem('scuderia_onboarding_done') !== '1';
@@ -290,7 +401,6 @@ export default function App() {
     if (meta) meta.setAttribute('content', palette.metaThemeColor);
   }, [data.theme, resolvedDark]);
 
-  // Android Back Gesture: close open drawers first, then return to Home (never exit app abruptly!)
   const hasAnyDrawerOpen =
     showChat ||
     showKids ||
@@ -301,6 +411,71 @@ export default function App() {
     showMemories ||
     showNotifications;
 
+  // Keep latest close-priority handler in a ref for Android native Back button + Web back button
+  const handleBackActionRef = useRef<() => boolean>(() => false);
+  handleBackActionRef.current = () => {
+    if (showChat) {
+      setShowChat(false);
+      return true;
+    }
+    if (showNotifications) {
+      setShowNotifications(false);
+      return true;
+    }
+    if (showKids) {
+      setShowKids(false);
+      return true;
+    }
+    if (showExpenses) {
+      setShowExpenses(false);
+      return true;
+    }
+    if (showMealPlanner) {
+      setShowMealPlanner(false);
+      return true;
+    }
+    if (showRecipes) {
+      setShowRecipes(false);
+      return true;
+    }
+    if (showMemories) {
+      setShowMemories(false);
+      return true;
+    }
+    if (showSettings) {
+      setShowSettings(false);
+      return true;
+    }
+    if (activeTab !== 'home') {
+      goToTab('home');
+      return true;
+    }
+    return false;
+  };
+
+  // Native Android Back Gesture / Button (@capacitor/app) — closes Chat & drawers cleanly instead of exiting!
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('App')) {
+      return;
+    }
+    let disposed = false;
+    let listener: { remove: () => Promise<void> } | null = null;
+    CapApp.addListener('backButton', () => {
+      const handled = handleBackActionRef.current();
+      if (!handled) {
+        CapApp.minimizeApp().catch(() => {});
+      }
+    }).then((h) => {
+      if (disposed) h.remove();
+      else listener = h;
+    });
+    return () => {
+      disposed = true;
+      listener?.remove().catch(() => {});
+    };
+  }, []);
+
+  // Web/PWA browser back fallback
   useEffect(() => {
     if (hasAnyDrawerOpen) {
       window.history.pushState({ scuderiaDrawer: true }, '');
@@ -309,115 +484,117 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      if (showChat) setShowChat(false);
-      else if (showNotifications) setShowNotifications(false);
-      else if (showKids) setShowKids(false);
-      else if (showExpenses) setShowExpenses(false);
-      else if (showMealPlanner) setShowMealPlanner(false);
-      else if (showRecipes) setShowRecipes(false);
-      else if (showMemories) setShowMemories(false);
-      else if (showSettings) setShowSettings(false);
-      else if (activeTab !== 'home') setActiveTab('home');
+      handleBackActionRef.current();
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [
-    showChat,
-    showNotifications,
-    showKids,
-    showExpenses,
-    showMealPlanner,
-    showRecipes,
-    showMemories,
-    showSettings,
-    activeTab,
-  ]);
+  }, []);
 
-  // Apex ∞-style horizontal swipe between tabs with live pill tracking!
-  const TAB_ORDER: TabId[] = ['home', 'tasks', 'calendar', 'restock', 'more'];
-  const activeTabIndex = TAB_ORDER.indexOf(activeTab);
-  const [swipeProgress, setSwipeProgress] = useState(0); // -1..1 fractional tab offset while dragging
-  const touchStartRef = useRef<{ x: number; y: number; locked: 'h' | 'v' | null } | null>(null);
+  // Re-align horizontal pager on viewport resize (e.g. screen rotation)
+  useEffect(() => {
+    const onResize = () => {
+      const el = pagerRef.current;
+      if (!el) return;
+      const idx = TAB_ORDER.indexOf(activeTab);
+      if (idx >= 0) {
+        el.scrollTo({ left: idx * el.clientWidth, behavior: 'auto' });
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [activeTab]);
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (hasAnyDrawerOpen || showOnboarding) return;
-    const t = e.touches[0];
-    touchStartRef.current = { x: t.clientX, y: t.clientY, locked: null };
+  // Continuous 120fps horizontal scroll tracker (drives BOTH full-page swipe AND BottomNav pill!)
+  const handlePagerScroll = () => {
+    const el = pagerRef.current;
+    if (!el || el.clientWidth <= 0) return;
+    const pos = el.scrollLeft / el.clientWidth;
+    setPagerPos(pos);
+    const nearest = Math.round(pos);
+    const clampedIdx = Math.max(0, Math.min(TAB_ORDER.length - 1, nearest));
+    const nextTab = TAB_ORDER[clampedIdx];
+    if (nextTab && nextTab !== activeTab) {
+      setActiveTab(nextTab);
+    }
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    const st = touchStartRef.current;
-    if (!st || hasAnyDrawerOpen || showOnboarding) return;
+  // Swipeable In-App Notification Toast touch handlers (swipe left, right, or up to dismiss!)
+  const handleToastTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    toastStartRef.current = { x: t.clientX, y: t.clientY };
+    toastSwipedRef.current = false;
+    setToastDragging(true);
+  };
+
+  const handleToastTouchMove = (e: React.TouchEvent) => {
+    const st = toastStartRef.current;
+    if (!st) return;
     const t = e.touches[0];
     const dx = t.clientX - st.x;
-    const dy = t.clientY - st.y;
-    if (!st.locked) {
-      if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
-        st.locked = Math.abs(dx) > Math.abs(dy) * 1.25 ? 'h' : 'v';
-      }
-      return;
+    const dy = Math.min(20, t.clientY - st.y); // allow upward swipe, slight downward cushion
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+      toastSwipedRef.current = true;
     }
-    if (st.locked !== 'h') return;
-    const width = window.innerWidth || 360;
-    let frac = -dx / (width * 0.65);
-    // Clamp at edges
-    if (activeTabIndex === 0 && frac < 0) frac *= 0.25;
-    if (activeTabIndex === TAB_ORDER.length - 1 && frac > 0) frac *= 0.25;
-    setSwipeProgress(Math.max(-1, Math.min(1, frac)));
+    setToastOffset({ x: dx, y: dy });
   };
 
-  const handleTouchEnd = () => {
-    const st = touchStartRef.current;
-    touchStartRef.current = null;
-    if (st?.locked === 'h') {
-      if (swipeProgress > 0.28 && activeTabIndex < TAB_ORDER.length - 1) {
-        const nextTab = TAB_ORDER[activeTabIndex + 1];
-        if (nextTab === 'tasks') setTasksMode('tasks');
-        setActiveTab(nextTab);
-      } else if (swipeProgress < -0.28 && activeTabIndex > 0) {
-        const prevTab = TAB_ORDER[activeTabIndex - 1];
-        if (prevTab === 'tasks') setTasksMode('tasks');
-        setActiveTab(prevTab);
-      }
+  const handleToastTouchEnd = () => {
+    toastStartRef.current = null;
+    setToastDragging(false);
+    if (Math.abs(toastOffset.x) > 70 || toastOffset.y < -30) {
+      setLiveToast(null);
+      setToastOffset({ x: 0, y: 0 });
+    } else {
+      setToastOffset({ x: 0, y: 0 });
     }
-    setSwipeProgress(0);
   };
 
   const uncheckedRestockCount = data.restock.filter((r) => !r.checked).length;
 
   const handleOpenBills = () => {
     setTasksMode('bills');
-    setActiveTab('tasks');
+    goToTab('tasks');
   };
 
   return (
     <div
-      className="min-h-screen w-full flex justify-center"
+      className="h-dvh w-full flex justify-center overflow-hidden"
       style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
     >
-      <main
-        className="w-full max-w-md min-h-screen relative overflow-x-hidden"
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-      >
-        {/* Minimalist Live Partner Notification Toast */}
+      <main className="w-full max-w-md h-dvh relative overflow-hidden">
+        {/* Swipeable Minimalist Live Partner Notification Toast */}
         {liveToast && (
           <div
             className="fixed left-0 right-0 z-50 flex justify-center px-4 pointer-events-none"
-            style={{ top: 'calc(0.75rem + max(env(safe-area-inset-top, 0px), var(--native-top-inset, 0px)))' }}
+            style={{
+              top: 'calc(0.75rem + max(env(safe-area-inset-top, 0px), var(--native-top-inset, 0px)))',
+            }}
           >
-            <button
+            <div
+              onTouchStart={handleToastTouchStart}
+              onTouchMove={handleToastTouchMove}
+              onTouchEnd={handleToastTouchEnd}
               onClick={() => {
+                if (toastSwipedRef.current) return;
                 const t = liveToast.type;
+                const id = liveToast.id;
                 setLiveToast(null);
+                dismissNotification(id);
                 jumpToActivity(t);
               }}
-              className="pointer-events-auto w-full max-w-md p-3 rounded-3xl flex items-center gap-3 text-left backdrop-blur-md transition active:scale-[0.98]"
+              className="pointer-events-auto w-full max-w-md p-3 rounded-3xl flex items-center gap-3 text-left backdrop-blur-md cursor-pointer select-none"
               style={{
                 backgroundColor: 'var(--surface)',
                 border: '1px solid var(--primary)',
                 boxShadow: '0 14px 36px -8px rgba(0,0,0,0.28)',
+                transform: `translate3d(${toastOffset.x}px, ${toastOffset.y}px, 0)`,
+                opacity: Math.max(
+                  0.2,
+                  1 - Math.max(Math.abs(toastOffset.x) / 200, Math.max(0, -toastOffset.y) / 90)
+                ),
+                transition: toastDragging
+                  ? 'none'
+                  : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
               }}
             >
               <img
@@ -434,101 +611,115 @@ export default function App() {
                   {liveToast.detail}
                 </p>
               </div>
-              <span
+              <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   setLiveToast(null);
                 }}
-                className="p-1.5 rounded-full opacity-60"
+                className="p-1.5 rounded-full opacity-60 hover:opacity-100"
+                aria-label="Dismiss toast"
               >
                 <X className="w-3.5 h-3.5" />
-              </span>
-            </button>
+              </button>
+            </div>
           </div>
         )}
 
-        {activeTab === 'home' && (
-          <HomeScreen
-            data={data}
-            resolvedDark={resolvedDark}
-            unreadNotifications={unreadNotifications}
-            heroCustom={heroCustom}
-            onNavigate={(tab) => {
-              if (tab === 'tasks') setTasksMode('tasks');
-              setActiveTab(tab);
-            }}
-            onOpenKids={() => setShowKids(true)}
-            onOpenChat={() => setShowChat(true)}
-            onOpenNotifications={openNotificationsDrawer}
-            onOpenSettings={() => setShowSettings(true)}
-            onOpenExpenses={() => setShowExpenses(true)}
-            onSetTheme={store.setTheme}
-            onSetAppearance={store.setAppearance}
-            onSwitchUser={(role) => store.updateProfile({ activeUser: role })}
-            onSendQuickPing={() =>
-              store.sendMessage(
-                data.profile.activeUser,
-                'Heading home soon — need anything from the shop? 🛒'
-              )
-            }
-            onSetMood={store.setMood}
-          />
-        )}
+        {/* Native 120fps Apex ∞-style 5-Page Horizontal Swipe Pager */}
+        <div
+          ref={pagerRef}
+          onScroll={handlePagerScroll}
+          className={`flex w-full h-dvh snap-x snap-mandatory no-scrollbar ${
+            hasAnyDrawerOpen || showOnboarding ? 'overflow-x-hidden' : 'overflow-x-auto'
+          }`}
+          style={{
+            overscrollBehaviorX: 'contain',
+            WebkitOverflowScrolling: 'touch',
+          }}
+        >
+          <section className="w-full shrink-0 snap-start snap-always h-dvh overflow-y-auto no-scrollbar">
+            <HomeScreen
+              data={data}
+              resolvedDark={resolvedDark}
+              unreadNotifications={unreadNotifications}
+              heroCustom={heroCustom}
+              onNavigate={(tab) => {
+                if (tab === 'tasks') setTasksMode('tasks');
+                goToTab(tab);
+              }}
+              onOpenKids={() => setShowKids(true)}
+              onOpenChat={() => setShowChat(true)}
+              onOpenNotifications={openNotificationsDrawer}
+              onOpenSettings={() => setShowSettings(true)}
+              onOpenExpenses={() => setShowExpenses(true)}
+              onSetTheme={store.setTheme}
+              onSetAppearance={store.setAppearance}
+              onSwitchUser={(role) => store.updateProfile({ activeUser: role })}
+              onSendQuickPing={() =>
+                store.sendMessage(
+                  data.profile.activeUser,
+                  'Heading home soon — need anything from the shop? 🛒'
+                )
+              }
+              onSetMood={store.setMood}
+            />
+          </section>
 
-        {activeTab === 'tasks' && (
-          <TasksScreen
-            key={tasksMode}
-            data={data}
-            initialMode={tasksMode}
-            onAddTask={store.addTask}
-            onUpdateTask={store.updateTask}
-            onToggleTask={store.toggleTask}
-            onDeleteTask={store.deleteTask}
-            onAddBill={store.addBill}
-            onPayBill={store.payBill}
-            onUnpayBill={store.unpayBill}
-            onDeleteBill={store.deleteBill}
-          />
-        )}
+          <section className="w-full shrink-0 snap-start snap-always h-dvh overflow-y-auto no-scrollbar">
+            <TasksScreen
+              data={data}
+              initialMode={tasksMode}
+              onAddTask={store.addTask}
+              onUpdateTask={store.updateTask}
+              onToggleTask={store.toggleTask}
+              onDeleteTask={store.deleteTask}
+              onAddBill={store.addBill}
+              onPayBill={store.payBill}
+              onUnpayBill={store.unpayBill}
+              onDeleteBill={store.deleteBill}
+            />
+          </section>
 
-        {activeTab === 'calendar' && (
-          <CalendarScreen
-            data={data}
-            hasGoogleToken={cloud.hasGoogleToken}
-            onAddEvent={store.addEvent}
-            onUpdateEvent={store.updateEvent}
-            onMergeGoogleEvents={store.mergeGoogleEvents}
-            onDeleteEvent={store.deleteEvent}
-            onToggleReminder={store.toggleEventReminder}
-          />
-        )}
+          <section className="w-full shrink-0 snap-start snap-always h-dvh overflow-y-auto no-scrollbar">
+            <CalendarScreen
+              data={data}
+              hasGoogleToken={cloud.hasGoogleToken}
+              onAddEvent={store.addEvent}
+              onUpdateEvent={store.updateEvent}
+              onMergeGoogleEvents={store.mergeGoogleEvents}
+              onDeleteEvent={store.deleteEvent}
+              onToggleReminder={store.toggleEventReminder}
+            />
+          </section>
 
-        {activeTab === 'restock' && (
-          <RestockScreen
-            data={data}
-            onAdd={store.addRestock}
-            onUpdate={store.updateRestock}
-            onDelete={store.deleteRestock}
-            onClearChecked={store.clearCheckedRestock}
-          />
-        )}
+          <section className="w-full shrink-0 snap-start snap-always h-dvh overflow-y-auto no-scrollbar">
+            <RestockScreen
+              data={data}
+              onAdd={store.addRestock}
+              onUpdate={store.updateRestock}
+              onDelete={store.deleteRestock}
+              onClearChecked={store.clearCheckedRestock}
+            />
+          </section>
 
-        {activeTab === 'more' && (
-          <MoreScreen
-            data={data}
-            onOpenBills={handleOpenBills}
-            onOpenExpenses={() => setShowExpenses(true)}
-            onOpenKids={() => setShowKids(true)}
-            onOpenChat={() => setShowChat(true)}
-            onOpenSettings={() => setShowSettings(true)}
-            onOpenMealPlanner={() => setShowMealPlanner(true)}
-            onOpenRecipes={() => {
-              setInitialRecipeId(null);
-              setShowRecipes(true);
-            }}
-            onOpenMemories={() => setShowMemories(true)}
-          />
-        )}
+          <section className="w-full shrink-0 snap-start snap-always h-dvh overflow-y-auto no-scrollbar">
+            <MoreScreen
+              data={data}
+              onOpenBills={handleOpenBills}
+              onOpenExpenses={() => setShowExpenses(true)}
+              onOpenKids={() => setShowKids(true)}
+              onOpenChat={() => setShowChat(true)}
+              onOpenSettings={() => setShowSettings(true)}
+              onOpenMealPlanner={() => setShowMealPlanner(true)}
+              onOpenRecipes={() => {
+                setInitialRecipeId(null);
+                setShowRecipes(true);
+              }}
+              onOpenMemories={() => setShowMemories(true)}
+            />
+          </section>
+        </div>
 
         {/* Clean floating toast banners above bottom nav (never pushes Hero header!) */}
         {(otaAvailableVersion || (cloud.pendingJoinCode && !cloud.user)) && (
@@ -594,10 +785,10 @@ export default function App() {
 
         <BottomNav
           activeTab={activeTab}
-          swipeOffset={swipeProgress}
+          pagerPos={pagerPos}
           onSelect={(tab) => {
             if (tab === 'tasks') setTasksMode('tasks');
-            setActiveTab(tab);
+            goToTab(tab);
           }}
           restockCount={uncheckedRestockCount}
         />
